@@ -1,0 +1,22 @@
+# Never commit real credentials or environment files.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+credentials.json
+secrets.*
+
+# A real registry points at private repos - only the template belongs here.
+repos.json
+!examples/multi-repo-registry/repos.example.json
+
+# Tooling noise
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+.idea/
+.vscode/

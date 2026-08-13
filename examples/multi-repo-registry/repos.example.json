@@ -1,0 +1,84 @@
+{
+  "_README": "Template registry for the afrus-* workflow skills. Copy to <workspace>/.claude/repos.json and replace with your own repos. The point is that base branches and verify commands are DATA, not instructions a model has to remember - prose checklists get partially executed, a registry does not.",
+
+  "_schema": {
+    "slug": "GitHub owner/repo. The directory name is NOT always the repo name - gh needs the slug.",
+    "base": "branch to fork from and target PRs at. Verify with: gh pr list --state merged --json baseRefName",
+    "stack": "free-form tag: nest | vue | nuxt | react | go | config | ...",
+    "install": "install command, respecting whichever package manager the repo enforces",
+    "verify": "ordered gate commands. null means the gate genuinely does not exist here - the driver reports it as SKIP rather than pretending it passed",
+    "coverage": "coverage command, or null",
+    "i18n": "locales dir, or null",
+    "notes": "traps worth knowing before touching this repo"
+  },
+
+  "_base_rule": {
+    "rule": "Base branch usually follows the GitHub org: <org-a>/* -> master-backup, <org-b>/* -> main.",
+    "apply_to_new_repos": "Default a new repo by org using the rule, then confirm against `gh pr list --state merged --json baseRefName`.",
+    "<org-a>": "master-backup",
+    "<org-b>": "main",
+    "exceptions": {
+      "legacy-service": "master - this repo has no `main` branch at all, so the org rule would point at a ref that does not exist."
+    },
+    "note": "Per-repo `base` stays authoritative. This block exists so new repos can be defaulted without guessing and so exceptions are not silently re-broken."
+  },
+
+  "api-service": {
+    "slug": "<org-b>/api-service",
+    "base": "main",
+    "stack": "nest",
+    "install": "npm ci",
+    "verify": {
+      "build": "npm run build",
+      "test": "npm test",
+      "lint": "npx eslint \"{src,apps,libs,test}/**/*.ts\""
+    },
+    "coverage": "npm run test:cov",
+    "i18n": null,
+    "notes": "`npm run lint` has --fix baked in and MUTATES the tree, so the gate calls eslint bare instead. A gate must never rewrite the code it is judging."
+  },
+
+  "web-app": {
+    "slug": "<org-b>/web-app",
+    "base": "main",
+    "stack": "vue",
+    "install": "yarn install --frozen-lockfile",
+    "verify": { "build": "npm run build", "test": "npm test", "lint": null },
+    "coverage": "npm run test:coverage",
+    "i18n": "src/locales",
+    "notes": "No linter installed at all - lint is a deliberate, permanent SKIP, not an oversight. build is `vue-tsc && vite build`, so typecheck is already covered. Locales are intentionally uneven, so i18n completeness is enforced by scoped per-feature specs rather than a global check."
+  },
+
+  "forms-ui": {
+    "slug": "<org-b>/forms-ui",
+    "base": "main",
+    "stack": "react",
+    "install": "yarn install --frozen-lockfile",
+    "verify": { "build": "npm run build", "test": "npx vitest run", "lint": "npm run lint" },
+    "coverage": null,
+    "i18n": null,
+    "notes": "`npm test` is bare `vitest` = WATCH MODE and hangs forever in a non-tty. The gate uses `npx vitest run`."
+  },
+
+  "legacy-service": {
+    "slug": "<org-b>/legacy-service",
+    "base": "master",
+    "stack": "node",
+    "install": "npm ci",
+    "verify": { "build": null, "test": "npm test", "lint": null },
+    "coverage": null,
+    "i18n": null,
+    "notes": "EXCEPTION to the org base rule: there is no origin/main in this repo at all, so main is not a usable base."
+  },
+
+  "infra-config": {
+    "slug": "<org-b>/infra-config",
+    "base": "main",
+    "stack": "config",
+    "install": null,
+    "verify": { "build": null, "test": null, "lint": null },
+    "coverage": null,
+    "i18n": null,
+    "notes": "Config only, no toolchain. verify.sh exits NON-ZERO here rather than printing a false 'all gates passed' - nothing automated means nothing verified."
+  }
+}
