@@ -3,7 +3,12 @@
 #
 # Both tools read the same format: <skills-dir>/<skill-name>/SKILL.md
 #   Claude Code -> ~/.claude/skills/
-#   OpenCode    -> ~/.opencode/skills/
+#   OpenCode    -> ~/.config/opencode/skill/
+#
+# Note: ~/.opencode/ is NOT OpenCode's config directory - it is where the ECC
+# plugin installs itself. OpenCode's global config lives in ~/.config/opencode.
+# Verified with `opencode debug skill`, which reports the resolved location of
+# every skill it can see.
 #
 #   ./install.sh                      all collections, every tool detected
 #   ./install.sh afrus ponytail       only these collections
@@ -49,15 +54,18 @@ for c in "${COLLECTIONS[@]}"; do
   [ -d "$SRC/$c" ] || { echo "${red}unknown collection: $c${off} (have: ${ALL_COLLECTIONS[*]})" >&2; exit 2; }
 done
 
+CLAUDE_DIR="$HOME/.claude/skills"
+OPENCODE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skill"
+
 # No explicit tool: install to whichever are present.
 TARGETS=()
 if [ "$WANT_CLAUDE" -eq 0 ] && [ "$WANT_OPENCODE" -eq 0 ]; then
-  [ -d "$HOME/.claude" ] && TARGETS+=("$HOME/.claude/skills")
-  [ -d "$HOME/.opencode" ] && TARGETS+=("$HOME/.opencode/skills")
-  [ ${#TARGETS[@]} -eq 0 ] && { echo "${red}Neither ~/.claude nor ~/.opencode found.${off} Use --claude or --opencode to force." >&2; exit 2; }
+  [ -d "$HOME/.claude" ] && TARGETS+=("$CLAUDE_DIR")
+  [ -d "$(dirname "$OPENCODE_DIR")" ] && TARGETS+=("$OPENCODE_DIR")
+  [ ${#TARGETS[@]} -eq 0 ] && { echo "${red}Found neither ~/.claude nor ~/.config/opencode.${off} Use --claude or --opencode to force." >&2; exit 2; }
 else
-  [ "$WANT_CLAUDE" -eq 1 ] && TARGETS+=("$HOME/.claude/skills")
-  [ "$WANT_OPENCODE" -eq 1 ] && TARGETS+=("$HOME/.opencode/skills")
+  [ "$WANT_CLAUDE" -eq 1 ] && TARGETS+=("$CLAUDE_DIR")
+  [ "$WANT_OPENCODE" -eq 1 ] && TARGETS+=("$OPENCODE_DIR")
 fi
 
 echo "${bold}mode:${off} $MODE   ${bold}collections:${off} ${COLLECTIONS[*]}"
@@ -103,4 +111,15 @@ echo "${bold}--- summary ---${off}"
 echo "${grn}installed:${off} $installed   ${dim}(of which refreshed: $replaced)${off}"
 [ "$skipped" -gt 0 ] && echo "${yel}skipped:${off} $skipped unmanaged path(s) left untouched - remove them by hand to let this repo own them"
 [ "$DRY" -eq 1 ] && echo "${yel}dry run - nothing was written${off}"
+
+if [ "$DRY" -eq 0 ] && [ "$installed" -gt 0 ]; then
+  echo
+  echo "${dim}Verify:${off}"
+  for t in "${TARGETS[@]}"; do
+    case "$t" in
+      *"/.claude/"*)  echo "  ${dim}Claude Code:${off} restart is not required - skills hot-load" ;;
+      *"/opencode/"*) echo "  ${dim}OpenCode:${off}    opencode debug skill | grep <name>" ;;
+    esac
+  done
+fi
 exit 0
