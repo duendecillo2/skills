@@ -1,0 +1,13 @@
+NO LICENSE.
+
+github.com/anthropics/skills — Anthropic's own official skills repository —
+carries no LICENSE file, no license field in any package metadata, and no
+license statement in its README. THIRD_PARTY_NOTICES.md in that repo covers
+only third-party dependencies embedded in its tooling (e.g. imageio, under
+BSD-2-Clause); it says nothing about Anthropic's own content.
+
+Absent an explicit grant, copyright defaults to "all rights reserved" by the
+copyright holder (Anthropic). This collection is vendored here anyway, on the
+premise that it's Anthropic's own public repository of skills meant for use
+with Claude — but the absence of a license is real, not a formality, and
+should be revisited if Anthropic ever publishes one.

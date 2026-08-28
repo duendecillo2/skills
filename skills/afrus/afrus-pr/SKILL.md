@@ -32,7 +32,7 @@ Run against the diff, in parallel where independent:
 - `typescript-reviewer` — TS changes
 - `go-reviewer`, `python-reviewer`, etc. as the stack dictates
 - `security-reviewer` — auth, user input, DB queries, file paths, external calls, payments
-- `test-coverage` — coverage on the new code
+- `pr-test-analyzer` — coverage on the new code
 
 Fix CRITICAL and HIGH before opening. Report MEDIUM and LOW in the PR's **Findings** section rather than silently dropping them.
 
