@@ -17,7 +17,8 @@
 # Copilot use schemas this script does not attempt. See the Agents section below.
 #
 #   ./install.sh                      all collections, every tool detected
-#   ./install.sh afrus ponytail       only these collections
+#   ./install.sh martin ponytail      only these collections
+#   ./install.sh afrus                opt-in collections install only when named
 #   ./install.sh --claude ecc         only Claude, only ecc
 #   ./install.sh --codex vercel       only Codex, only vercel
 #   ./install.sh --copilot vercel     only Copilot, only vercel
@@ -43,9 +44,22 @@ red=$'\033[31m'; grn=$'\033[32m'; yel=$'\033[33m'; dim=$'\033[2m'; bold=$'\033[1
 ALL_COLLECTIONS=()
 for d in "$SRC"/*/; do ALL_COLLECTIONS+=("$(basename "$d")"); done
 
+# Present in the repo, but not installed unless named explicitly. `afrus` is
+# wired to one specific multi-repo workspace, and its triggers are the same
+# sentences `martin` answers to for any project - two skills competing for
+# "implementa el issue N" makes the pick a coin toss.
+OPT_IN_ONLY=(afrus)
+
+is_opt_in() {
+  local c="$1" o
+  for o in "${OPT_IN_ONLY[@]}"; do [ "$c" = "$o" ] && return 0; done
+  return 1
+}
+
 if [ "${1:-}" = "--list" ]; then
   for c in "${ALL_COLLECTIONS[@]}"; do
-    printf "  %-12s %3d skills\n" "$c" "$(find "$SRC/$c" -maxdepth 3 -name SKILL.md | wc -l)"
+    note=""; is_opt_in "$c" && note="  (opt-in: name it explicitly)"
+    printf "  %-12s %3d skills%s\n" "$c" "$(find "$SRC/$c" -maxdepth 3 -name SKILL.md | wc -l)" "$note"
   done
   for d in "$AGENTS_SRC"/*/; do
     [ -d "$d" ] && printf "  %-12s %3d agents\n" "$(basename "$d")" "$(find "$d" -maxdepth 1 -name '*.md' | wc -l)"
@@ -53,13 +67,17 @@ if [ "${1:-}" = "--list" ]; then
   exit 0
 fi
 
-MODE=symlink; DRY=0; WANT_AGENTS=1; WANT_CLAUDE=0; WANT_OPENCODE=0; WANT_CODEX=0; WANT_COPILOT=0; COLLECTIONS=()
+MODE=symlink; DRY=0; WANT_AGENTS=1; PROFILE=""; WANT_CLAUDE=0; WANT_OPENCODE=0; WANT_CODEX=0; WANT_COPILOT=0; COLLECTIONS=()
+want_profile=0
 for a in "$@"; do
+  if [ "$want_profile" -eq 1 ]; then PROFILE="$a"; want_profile=0; continue; fi
   case "$a" in
     --copy) MODE=copy ;;
     --symlink) MODE=symlink ;;
     --dry-run) DRY=1 ;;
     --no-agents) WANT_AGENTS=0 ;;
+    --profile) want_profile=1 ;;
+    --profile=*) PROFILE="${a#--profile=}" ;;
     --claude) WANT_CLAUDE=1 ;;
     --opencode) WANT_OPENCODE=1 ;;
     --codex) WANT_CODEX=1 ;;
@@ -69,7 +87,14 @@ for a in "$@"; do
   esac
 done
 
-[ ${#COLLECTIONS[@]} -eq 0 ] && COLLECTIONS=("${ALL_COLLECTIONS[@]}")
+[ "$want_profile" -eq 1 ] && { echo "${red}--profile needs a name${off}" >&2; exit 2; }
+if [ -n "$PROFILE" ] && [ ${#COLLECTIONS[@]} -gt 0 ]; then
+  echo "${red}--profile and a collection list are two ways to answer the same question${off} - pick one" >&2; exit 2
+fi
+
+if [ -z "$PROFILE" ] && [ ${#COLLECTIONS[@]} -eq 0 ]; then
+  for c in "${ALL_COLLECTIONS[@]}"; do is_opt_in "$c" || COLLECTIONS+=("$c"); done
+fi
 for c in "${COLLECTIONS[@]}"; do
   [ -d "$SRC/$c" ] || { echo "${red}unknown collection: $c${off} (have: ${ALL_COLLECTIONS[*]})" >&2; exit 2; }
 done
@@ -98,50 +123,99 @@ else
   [ "$WANT_COPILOT" -eq 1 ] && add_target copilot "$COPILOT_DIR"
 fi
 
-echo "${bold}mode:${off} $MODE   ${bold}collections:${off} ${COLLECTIONS[*]}"
+if [ -n "$PROFILE" ]; then
+  echo "${bold}mode:${off} $MODE   ${bold}profile:${off} $PROFILE"
+else
+  echo "${bold}mode:${off} $MODE   ${bold}collections:${off} ${COLLECTIONS[*]}"
+fi
 echo "${bold}targets:${off} ${TARGETS[*]}"
 [ "$DRY" -eq 1 ] && echo "${yel}dry run - nothing will be written${off}"
 echo
+
+# --- resolve what to install, once -------------------------------------------
+# A skill dir sits either directly in the collection or one level down, in a
+# collection grouped by function (<collection>/<group>/<skill>/). Either way it
+# installs flat, because that is the only layout the tools read.
+#
+# Shared payload is not a skill: skills link to ../<dir>/<file>.md, and that only
+# resolves once <dir> lands beside them. Matching any name ending in "references"
+# lets a second collection ship one as <collection>-references instead of
+# colliding on the single flat "references".
+collection_entries() {
+  find "$SRC/$1" -mindepth 1 -maxdepth 2 -type d -exec test -f '{}/SKILL.md' ';' -print | sort
+  for shared in "$SRC/$1"/*references; do [ -d "$shared" ] && echo "$shared"; done
+}
+
+# The shared references belonging to whichever collection owns this skill dir.
+shared_for() {
+  local coll="$SRC/$(printf '%s' "${1#"$SRC"/}" | cut -d/ -f1)"
+  for shared in "$coll"/*references; do [ -d "$shared" ] && echo "$shared"; done
+}
+
+ENTRIES=()
+if [ -n "$PROFILE" ]; then
+  # A profile line is either a collection name or a bare skill name. Skill names
+  # are globally unique - lib/validate.sh enforces it - so a bare name is
+  # unambiguous, which is what lets a profile trim *inside* a collection rather
+  # than only picking whole ones. That matters: ecc alone is 281 skills, and the
+  # point of a profile is a smaller index for the model to choose from.
+  pfile="$ROOT/profiles/$PROFILE.txt"
+  if [ ! -f "$pfile" ]; then
+    echo "${red}unknown profile: $PROFILE${off}" >&2
+    echo "available: $(ls "$ROOT/profiles"/*.txt 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.txt$//' | tr '\n' ' ')" >&2
+    exit 2
+  fi
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"; line="$(printf '%s' "$line" | tr -d '[:space:]')"
+    [ -z "$line" ] && continue
+    if [ -d "$SRC/$line" ]; then
+      while IFS= read -r d; do ENTRIES+=("$d"); done < <(collection_entries "$line")
+    else
+      d="$(find "$SRC" -mindepth 2 -maxdepth 3 -type d -name "$line" -exec test -f '{}/SKILL.md' ';' -print | head -1)"
+      [ -n "$d" ] || { echo "${red}profile $PROFILE names something that is neither a collection nor a skill: $line${off}" >&2; exit 2; }
+      ENTRIES+=("$d")
+      while IFS= read -r s; do ENTRIES+=("$s"); done < <(shared_for "$d")
+    fi
+  done < "$pfile"
+else
+  for c in "${COLLECTIONS[@]}"; do
+    while IFS= read -r d; do ENTRIES+=("$d"); done < <(collection_entries "$c")
+  done
+fi
+
+# A profile may name a skill and its collection, or two skills sharing one
+# references dir. Installing the same path twice is harmless but the counts lie.
+mapfile -t ENTRIES < <(printf '%s\n' "${ENTRIES[@]}" | awk 'NF && !seen[$0]++')
+[ ${#ENTRIES[@]} -eq 0 ] && { echo "${red}nothing to install${off}" >&2; exit 2; }
 
 installed=0; skipped=0; replaced=0
 for target in "${TARGETS[@]}"; do
   echo "${bold}=== $target${off} ${dim}(skills)${off}"
   [ "$DRY" -eq 1 ] || mkdir -p "$target"
-  for c in "${COLLECTIONS[@]}"; do
-    # A skill dir sits either directly in the collection or one level down, in
-    # a collection grouped by function (<collection>/<group>/<skill>/). Either
-    # way it installs flat, because that is the only layout the tools read.
-    entries=()
-    while IFS= read -r d; do entries+=("$d"); done < <(
-      find "$SRC/$c" -mindepth 1 -maxdepth 2 -type d -exec test -f '{}/SKILL.md' ';' -print | sort
-    )
-    # A collection-level references/ is shared payload, not a skill: skills that
-    # link to ../references/<file> only resolve it if it lands beside them.
-    if [ -d "$SRC/$c/references" ]; then entries+=("$SRC/$c/references"); fi
-    for skilldir in "${entries[@]}"; do
-      name="$(basename "$skilldir")"
-      dest="$target/$name"
+  for skilldir in "${ENTRIES[@]}"; do
+    name="$(basename "$skilldir")"
+    c="$(printf '%s' "${skilldir#"$SRC"/}" | cut -d/ -f1)"
+    dest="$target/$name"
 
-      if [ -e "$dest" ] || [ -L "$dest" ]; then
-        # Ours already (symlink into this repo)? Refresh it. Someone else's? Leave it alone.
-        if [ -L "$dest" ] && [[ "$(readlink -f "$dest")" == "$SRC"/* ]]; then
-          [ "$DRY" -eq 1 ] || { rm -f "$dest"; }
-          replaced=$((replaced + 1))
-        else
-          echo "  ${yel}SKIP${off} $name ${dim}(already exists and is not managed by this repo)${off}"
-          skipped=$((skipped + 1)); continue
-        fi
-      fi
-
-      if [ "$DRY" -eq 1 ]; then
-        echo "  ${dim}would install${off} $name ${dim}<- $c${off}"
-      elif [ "$MODE" = symlink ]; then
-        ln -s "${skilldir%/}" "$dest"
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+      # Ours already (symlink into this repo)? Refresh it. Someone else's? Leave it alone.
+      if [ -L "$dest" ] && [[ "$(readlink -f "$dest")" == "$SRC"/* ]]; then
+        [ "$DRY" -eq 1 ] || { rm -f "$dest"; }
+        replaced=$((replaced + 1))
       else
-        cp -r "${skilldir%/}" "$dest"
+        echo "  ${yel}SKIP${off} $name ${dim}(already exists and is not managed by this repo)${off}"
+        skipped=$((skipped + 1)); continue
       fi
-      installed=$((installed + 1))
-    done
+    fi
+
+    if [ "$DRY" -eq 1 ]; then
+      echo "  ${dim}would install${off} $name ${dim}<- $c${off}"
+    elif [ "$MODE" = symlink ]; then
+      ln -s "${skilldir%/}" "$dest"
+    else
+      cp -r "${skilldir%/}" "$dest"
+    fi
+    installed=$((installed + 1))
   done
   echo
 done

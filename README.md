@@ -19,7 +19,8 @@ All four read the same format — a directory containing a `SKILL.md` — so one
 | `taste` | 13 | — | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT |
 | `i-have-adhd` | 1 | — | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) | MIT |
 | `awesome-claude-skills` | 15 | — | [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills) | Apache-2.0 (README only) |
-| `afrus` | 4 | — | this repo | MIT |
+| `martin` | 5 | — | this repo | MIT |
+| `afrus` | 4 | — | this repo — **opt-in**, see below | MIT |
 
 ## Install
 
@@ -36,7 +37,9 @@ That symlinks every collection into whichever tools it finds, so a later `git pu
 ```bash
 ./install.sh --list              # collections and counts
 ./install.sh --dry-run           # show what would happen, write nothing
-./install.sh afrus ponytail      # only these collections
+./install.sh martin ponytail     # only these collections
+./install.sh afrus               # opt-in collections install only when named
+./install.sh --profile ts-web    # a curated subset instead of everything
 ./install.sh --claude ecc        # only Claude Code, only ecc
 ./install.sh --opencode          # only OpenCode
 ./install.sh --codex vercel      # only Codex, only vercel
@@ -46,6 +49,20 @@ That symlinks every collection into whichever tools it finds, so a later `git pu
 ```
 
 Skills that this repo did not install are **never overwritten** — they're reported as skipped. Delete them by hand if you want this repo to own them.
+
+**Opt-in collections.** A collection listed in `OPT_IN_ONLY` at the top of `install.sh` is versioned here but stays out of the default install, and only lands when you name it. Right now that's just `afrus`: it answers the same sentences `martin` does ("implementa el issue 1500"), and two skills competing for one trigger makes the pick a coin toss.
+
+### Profiles — install a subset, not the catalogue
+
+A tool hands the model every installed skill's description at once to decide which to load. 435 descriptions is a worse choice problem than 114, and most of them describe stacks a given project does not use. A profile is a curated index for one kind of work:
+
+```bash
+./install.sh --profile ts-web        # 114 skills instead of 435
+```
+
+[`profiles/ts-web.txt`](profiles/ts-web.txt) is the one shipped: Next.js + NestJS + PostgreSQL, working solo. A line in a profile is either a **collection name** (takes the whole thing) or a **bare skill name** (takes just that one) — which matters, because `ecc` alone is 281 skills and picking whole collections could never trim inside it. Bare names work because skill names are unique across collections, and `lib/validate.sh` fails the build if that ever stops being true. Shared `*references/` directories come along automatically.
+
+Copy the file and edit it to make your own.
 
 ### Where they go
 
@@ -85,7 +102,7 @@ ls ~/.copilot/skills
 
 ## Agents
 
-68 subagents from ECC, in [`agents/ecc/`](agents/ecc/) — the reviewers (`code-reviewer`, `security-reviewer`, and one per language), build-error resolvers, and planning agents. `afrus-pr` calls these by name.
+68 subagents from ECC, in [`agents/ecc/`](agents/ecc/) — the reviewers (`code-reviewer`, `security-reviewer`, and one per language), build-error resolvers, and planning agents. `martin-pr` dispatches these by name, with a fallback skill for each where agents are unavailable.
 
 **Unlike skills, agents are not one portable format.** Each tool wants its own, so `install.sh` does something different per tool instead of pretending otherwise:
 
@@ -118,6 +135,41 @@ Two consequences worth knowing:
 If a tool in the Claude agent's `tools:` list has no OpenCode equivalent — the MCP tools, addressed by a different naming scheme — the converter reports it rather than guessing, because the converted agent is then less capable than its Claude twin.
 
 Agents installed at ECC 2.2.0 (`d8409a4`). Use `--no-agents` to install skills only.
+
+## Validation
+
+Working solo there is no reviewer on the other side of a PR, so the gate that catches mistakes has to be a machine. [`lib/validate.sh`](lib/validate.sh) is that gate, and the **same script** runs in three places — locally, in the pre-commit hook, and in CI — so a green commit means a green pipeline.
+
+```bash
+./lib/validate.sh          # full output
+./lib/validate.sh --quiet  # only failures
+```
+
+| Check | The failure it prevents |
+|---|---|
+| Frontmatter on every `SKILL.md` and agent | A skill a tool silently refuses to load, still costing index space |
+| No duplicate skill names across collections | Two collections claiming one name in the flat namespace; whichever installs last wins and the other is unreachable |
+| Routing table names things that exist | A `martin` routing row pointing at a skill or agent that was never vendored — fails quietly, which is worse than having no table |
+| Profiles resolve | A typo installing fewer skills than intended: everything still works, just less |
+| `../*references/` links resolve | A shared reference that stops resolving once installed flat |
+| README relative links resolve | Docs rotting against a moved file |
+| `install.sh` / converter syntax | A broken installer |
+
+Two of these are not hypothetical — they are bugs this repo actually shipped: a routing table referencing a `test-coverage` agent that does not exist upstream (the real name is `pr-test-analyzer`), and two collections both claiming `design-system`.
+
+**Enable the hook, once per clone:**
+
+```bash
+git config core.hooksPath hooks
+```
+
+[`hooks/pre-commit`](hooks/pre-commit) then runs the validator before every commit; `git commit --no-verify` bypasses it deliberately. CI ([`.github/workflows/validate.yml`](.github/workflows/validate.yml)) runs the same script plus an installer dry run and converts all 68 agents, because one invalid agent file makes OpenCode reject its entire configuration.
+
+### Git guardrails
+
+[`.claude/hooks/block-dangerous-git.sh`](.claude/hooks/block-dangerous-git.sh) is a `PreToolUse` hook that refuses destructive git commands from the agent before they run: `reset --hard`, `clean -f`, `branch -D`, `checkout .`, `restore .`, and `push --force`.
+
+A plain `git push` is deliberately **not** blocked — it is additive rather than destructive, and `martin-pr` already gates it behind an explicit approval, so blocking it here would just refuse a yes you already gave. Add it to the list in that script if you would rather the agent never push at all.
 
 ## Collections
 
@@ -210,7 +262,54 @@ If you want the dropped one instead, copy it out of the upstream repo under a di
 
 ---
 
-## `afrus` — a four-stage issue workflow
+## `martin` — a five-stage workflow for any project
+
+```
+/martin-plan ──▶ /martin-work ──▶ /martin-verify ──▶ /martin-pr ──▶ /martin-close
+     │               │                 │                │               │
+  approve         no push         user tests        push + PR      write down
+  the plan                       it manually        (2 gates)     what was decided
+```
+
+The four stages `afrus` has, plus a fifth that closes the loop — with every dependency made optional and the design vocabulary made explicit. It runs in a single repo or several, with or without a `repos.json` registry, with or without OpenSpec, starting from a GitHub issue **or** from a sentence the user typed. Anything it cannot find, it detects and reports rather than refusing to start.
+
+### Design principles as a diagnostic lens, not a target shape
+
+The thing that makes this collection worth having is what it *refuses* to do. SOLID, GRASP and Clean Code live in [`skills/martin/martin-references/design-principles.md`](skills/martin/martin-references/design-principles.md) as **vocabulary for naming a problem that already exists**, never as a shape to build toward.
+
+Every abstraction has to clear a three-question gate, answered in writing:
+
+1. What exists **today** that this removes? (with `file:line` and a count)
+2. What breaks if I don't? (a concrete failure, not a feeling)
+3. What does the reader pay? (one more indirection to follow)
+
+No answer to (1) means it does not get built — the idea gets recorded with the trigger that would change the answer ("extract a strategy once a third payment provider lands"). A deferred pattern with a named trigger is a decision; without one it is a wish.
+
+Each SOLID principle is written as **smell → evidence to cite → minimal fix → what not to do**, and there is an explicit *reject on sight* list: speculative interfaces, indirection with one caller, config for values that never vary, wrappers that only forward, a generic with one instantiation. The sharpest entry is the DIP caveat — an interface with one implementation, no second one planned, and no test that needs a seam is not dependency inversion, it is ceremony.
+
+### A routing table, because prose checklists get half-executed
+
+[`skills/martin/martin-references/skill-routing.md`](skills/martin/martin-references/skill-routing.md) maps a signal to the catalog skill that handles it — `.tsx` → `react-patterns`, a Nest controller → `nestjs-patterns`, any migration → `database-migrations`, a red build → the `build-error-resolver` agent. Same reasoning as the registry that `afrus` uses for build commands: knowledge encoded as data either gets used or fails loudly, while a checklist written in prose gets partially executed and quietly skipped.
+
+Every skill and agent named in that table was verified present in this repo. The security row is not a judgment call: auth, user input reaching a query or a path, secrets, uploads, user-controlled outbound URLs, payments or personal data means `security-review` and `security-and-hardening` get read at plan time, not at review time.
+
+`martin-pr` dispatches the ECC review agents that match the diff — and because agents only install for Claude Code and OpenCode, the table carries a fallback skill per agent so the review stage still does something real under Codex and Copilot.
+
+### Stage 5 exists because nothing else writes anything down
+
+Stages 1–4 end at a merged PR, and every reason the change took the shape it did evaporates with the conversation. On a team that survives in other people's heads. Working solo it survives nowhere, and in six months a deliberately deferred abstraction reads as an oversight.
+
+[`martin-close`](skills/martin/martin-close/SKILL.md) rescues the three things that are expensive to reconstruct: the deferred design decisions **with their triggers** (to an ADR, a comment, or project memory), whether the change actually worked where it shipped rather than just locally, and the one thing worth doing differently — where "nothing worth recording" is an explicitly legitimate answer, because forcing a lesson out of every change produces clutter that buries the real ones.
+
+### What it kept from `afrus`
+
+The operational scar tissue, which is stack-independent: `origin/HEAD` is a stale cache so the base branch comes from recently merged PRs; a `lint` script with `--fix` baked in mutates the tree it is judging; a bare `vitest` is watch mode and hangs in a non-tty; "nothing ran" is never reported as "everything passed"; a bug fix starts with a test that fails *for the reported reason*; and nothing outward-facing happens without an explicit yes.
+
+---
+
+## `afrus` — the original, wired to one workspace
+
+**Opt-in:** `./install.sh afrus`. This is the collection `martin` was generalised from, kept unchanged because it encodes assumptions that are correct for one specific setup and wrong as defaults.
 
 Built for **multi-repo workspaces**, where a single issue routinely spans a backend and a frontend that live in different repos, under different orgs, with different base branches and different verify commands.
 
@@ -302,7 +401,23 @@ Base branch comes from the registry, never from `gh`'s default. Multi-repo PRs c
 
 ### The registry
 
-Both a template and a working gate driver are in [`examples/multi-repo-registry/`](examples/multi-repo-registry/):
+The driver handles both layouts; choose the template that matches your workspace:
+
+- Single repo — [`examples/single-repo-registry/`](examples/single-repo-registry/): one entry, same value of the registry concept (the gate commands become data)
+- Multiple repos — [`examples/multi-repo-registry/`](examples/multi-repo-registry/): one entry per repo, the reason the registry exists
+
+**Single repo:**
+
+```bash
+mkdir -p <project>/.claude
+cp examples/single-repo-registry/repos.example.json  <project>/.claude/repos.json
+cp examples/multi-repo-registry/verify.sh            <project>/.claude/verify.sh
+# edit repos.json, then:
+./.claude/verify.sh --list
+./.claude/verify.sh
+```
+
+**Multiple repos:**
 
 ```bash
 cp examples/multi-repo-registry/repos.example.json  <workspace>/.claude/repos.json

@@ -1,0 +1,29 @@
+{
+  "_README": "Single-repo registry for the martin-* workflow skills. Copy to <project>/.claude/repos.json and replace with your own. Worth having even with one repo: the value is not multi-repo bookkeeping, it is that the gate commands are DATA the agent cannot half-remember. Working solo there is no teammate to notice that lint never ran.",
+
+  "_schema": {
+    "slug": "GitHub owner/repo. The directory name is NOT always the repo name - gh needs the slug.",
+    "base": "branch to fork from and target PRs at. Verify with: gh pr list --state merged --json baseRefName",
+    "stack": "free-form tag: next | nest | react | go | ...",
+    "install": "install command, respecting whichever package manager the repo enforces",
+    "verify": "ordered gate commands. null means the gate genuinely does not exist here - the driver reports it as SKIP rather than pretending it passed",
+    "coverage": "coverage command, or null",
+    "i18n": "path to the locales directory, or null",
+    "notes": "traps a future reader needs. Write down what bit you, not what is obvious"
+  },
+
+  "app": {
+    "slug": "<your-org>/<your-repo>",
+    "base": "main",
+    "stack": "next + nest",
+    "install": "pnpm install --frozen-lockfile",
+    "verify": {
+      "build": "pnpm build",
+      "test": "pnpm vitest run",
+      "lint": "pnpm eslint ."
+    },
+    "coverage": "pnpm vitest run --coverage",
+    "i18n": null,
+    "notes": "test is `vitest run`, never bare `vitest` - bare is watch mode and hangs forever in a non-tty. If your lint script has --fix baked in, call the linter bare here instead: a gate must not rewrite the code it is judging."
+  }
+}

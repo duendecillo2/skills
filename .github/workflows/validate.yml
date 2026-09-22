@@ -1,0 +1,45 @@
+name: validate
+
+# Working solo, there is no reviewer on the other side of a PR. This is the
+# gate that cannot be waved through at 2am - it runs the same lib/validate.sh
+# the pre-commit hook runs, so a green hook means a green pipeline.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate repo
+        run: ./lib/validate.sh
+
+      # Proves the installer still works from a clean checkout. --claude forces
+      # a target, because a fresh runner has none of the tool directories and
+      # the installer correctly refuses to guess.
+      - name: Installer dry run
+        run: ./install.sh --dry-run --claude
+
+      - name: Installer dry run, opt-in collection
+        run: ./install.sh --dry-run --claude afrus
+
+      # Every agent has to survive the OpenCode conversion. One invalid file
+      # makes OpenCode reject its entire configuration, taking the skills down
+      # with it, so this is checked for all of them rather than spot-checked.
+      - name: Convert every agent for OpenCode
+        run: |
+          fails=0
+          out=$(mktemp -d)
+          for f in agents/*/*.md; do
+            if ! python3 lib/to-opencode-agent.py "$f" "$out/$(basename "$f")" >/dev/null; then
+              echo "FAIL: $f"
+              fails=$((fails + 1))
+            fi
+          done
+          echo "converted $(ls "$out" | wc -l) agents, $fails failed"
+          [ "$fails" -eq 0 ]

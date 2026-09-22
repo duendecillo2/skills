@@ -1,0 +1,77 @@
+# ts-web — Next.js + NestJS + PostgreSQL, working solo.
+#
+# Install with:  ./install.sh --profile ts-web
+#
+# Why this exists: the full catalog is 435 skills, and a tool shows the model
+# every description at once to decide which to load. More descriptions means a
+# worse choice, and 281 of them are ecc alone - most describing stacks this
+# project does not use. This file names what a TypeScript web project actually
+# needs.
+#
+# A line is either a collection name (takes the whole thing) or a bare skill
+# name (takes just that one). Skill names are unique across collections, so a
+# bare name is unambiguous. Shared references come along automatically.
+
+# --- the workflow ------------------------------------------------------------
+martin
+
+# --- whole collections, small and stack-agnostic ------------------------------
+addyosmani      # the delivery lifecycle: spec, planning, TDD, review, shipping
+ponytail        # the YAGNI counterweight - the reason martin's gate has teeth
+superpowers     # debugging, code review, worktrees, verification discipline
+mattpocock      # TypeScript-first engineering practice
+karpathy        # behavioural guardrails against LLM overcomplication
+vercel          # find-skills, for when the catalog is missing something
+
+# --- stack: frontend ---------------------------------------------------------
+react-patterns
+react-performance
+react-testing
+frontend-patterns
+frontend-a11y
+nextjs-turbopack
+
+# --- stack: backend ----------------------------------------------------------
+nestjs-patterns
+backend-patterns
+api-design
+contract-first
+error-handling
+
+# --- stack: data -------------------------------------------------------------
+postgres-patterns
+prisma-patterns
+database-migrations
+redis-patterns
+
+# --- testing and verification ------------------------------------------------
+tdd-workflow
+e2e-testing
+verification-loop
+
+# --- security, performance, operations ---------------------------------------
+security-review
+performance-optimization
+docker-patterns
+deployment-patterns
+observability-and-instrumentation
+canary-watch
+
+# --- design and decisions ----------------------------------------------------
+architecture-decision-records
+coding-standards
+hexagonal-architecture
+code-tour
+
+# --- memory, so decisions survive between sessions ---------------------------
+ck
+continuous-learning-v2
+
+# --- document deliverables ---------------------------------------------------
+docx
+pdf
+xlsx
+
+# --- UI quality --------------------------------------------------------------
+ui-ux-pro-max
+taste-skill

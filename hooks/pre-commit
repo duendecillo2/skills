@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Pre-commit gate. Same script CI runs, so a green commit means a green pipeline
+# and you find out here instead of three minutes later in Actions.
+#
+# Enable once per clone:
+#   git config core.hooksPath hooks
+#
+# Bypass deliberately, when you know why:
+#   git commit --no-verify
+
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+if ! "$ROOT/lib/validate.sh" --quiet; then
+  echo
+  echo "pre-commit: validation failed - commit aborted."
+  echo "Run ./lib/validate.sh for the full output, or --no-verify to bypass."
+  exit 1
+fi
+
+exit 0

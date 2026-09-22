@@ -20,3 +20,6 @@ __pycache__/
 *.log
 .idea/
 .vscode/
+
+# Local conversation log - not for the repo.
+conversaction.md

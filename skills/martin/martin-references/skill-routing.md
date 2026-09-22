@@ -1,0 +1,97 @@
+# Skill routing table
+
+Shared by `martin-plan`, `martin-work`, `martin-verify` and `martin-pr`.
+
+A checklist written in prose gets *partially* executed — the model runs what it remembers and quietly skips the rest. A table does not have that failure mode. **A routing hit is an instruction, not a suggestion: load the skill before writing the code, not after review flags it.**
+
+Every name below was verified present in this repo. If one is genuinely not installed in the current environment, say so in one line and continue — do not silently substitute your own recollection of what that skill would have said.
+
+## How to read this
+
+- **Signal** — what you observe in the issue, the plan, or the diff.
+- **Load** — the skill to read before acting. Multiple entries means read them in order.
+- **Stage** — where it earns its keep: P = plan, W = work, V = verify, R = pr.
+
+## Always, regardless of stack
+
+| Signal | Load | Stage |
+|---|---|---|
+| Starting from a vague ask, no written spec | `spec-driven-development` | P |
+| A spec exists, needs breaking into tasks | `planning-and-task-breakdown`, `writing-plans` | P |
+| Work spans more than one file | `incremental-implementation` | W |
+| Any behavior change at all | `test-driven-development` or `tdd-workflow` | W |
+| About to claim something works | `verification-loop` | V |
+| Before opening the PR | `code-review-and-quality`, `requesting-code-review` | R |
+| Review feedback came back | `receiving-code-review` | R |
+| Branching, commit messages, release/versioning | `git-workflow`, `git-workflow-and-versioning` | W, R |
+| The design is growing layers | `ponytail-review`, `code-simplification`, `karpathy-guidelines` | P, R |
+| A decision shapes the codebase | `architecture-decision-records`, `domain-modeling` | P |
+| Unfamiliar repo | `codebase-onboarding`, `codebase-design` | P |
+| No house style is evident | `coding-standards` | W |
+
+## By what the change touches
+
+| Signal | Load | Stage |
+|---|---|---|
+| `.tsx` / `.jsx`, React components, hooks | `react-patterns`, `frontend-patterns` | W |
+| Next.js app router, bundling, dev-server speed | `nextjs-turbopack` | W |
+| React render cost, bundle size, waterfalls | `react-performance` | W, V |
+| NestJS module / controller / provider / DTO | `nestjs-patterns`, `backend-patterns` | W |
+| A REST surface is added or changed | `api-design`, `api-and-interface-design` | P, W |
+| Frontend and backend must agree on a payload | `contract-first` | P |
+| SQL, schema, indexes, query plans | `postgres-patterns` | W |
+| Prisma schema or client calls | `prisma-patterns` | W |
+| Any migration | `database-migrations` | P, W, V |
+| Caching, rate limiting, locks, pub/sub | `redis-patterns` | W |
+| Error paths, retries, failure surfaces | `error-handling` | W |
+| Accessibility of a user-facing change | `frontend-a11y` | W, V |
+| Visual/UX quality of a new surface | `ui-ux-pro-max`, `taste-skill` | W |
+| Containers, compose, local service topology | `docker-patterns` | W |
+| Pipelines, deploy, rollout, rollback | `deployment-patterns`, `ci-cd-and-automation`, `shipping-and-launch` | R |
+| Logging, metrics, tracing, alerting | `observability-and-instrumentation` | W, V |
+| Ports/adapters or a domain-isolation question | `hexagonal-architecture` | P |
+| Building an MCP server | `mcp-server-patterns` | W |
+| Docs or ADRs as a deliverable | `doc-coauthoring`, `documentation-and-adrs` | R |
+
+**Other stacks** — this table is not Next/Nest-only. Go: `golang-patterns`, `golang-testing`. Python: `python-patterns`, `python-testing`, `django-patterns`, `fastapi-patterns`. Rust: `rust-patterns`, `rust-testing`. Java: `springboot-patterns`, `java-coding-standards`. Vue: `vue-patterns`. Laravel: `laravel-patterns`. Kotlin: `kotlin-patterns`. Swift: `swiftui-patterns`.
+
+## Testing and verification
+
+| Signal | Load | Stage |
+|---|---|---|
+| Component/unit tests for React | `react-testing` | W, V |
+| Browser-level user flow | `e2e-testing` | V |
+| Needs real runtime evidence — DOM, console, network | `browser-testing-with-devtools` | V |
+| A test fails and the cause is not obvious | `systematic-debugging`, `debugging-and-error-recovery`, `diagnosing-bugs` | W, V |
+| Performance requirement or suspected regression | `performance-optimization` | V |
+
+## Security — non-negotiable triggers
+
+Load `security-review` **and** `security-and-hardening` whenever the change touches any of: authentication, authorization, session handling, user-supplied input reaching a query or a filesystem path, secrets or tokens, file upload, outbound requests to a URL the user controls, payment logic, or personal data.
+
+This one is not a judgment call. If the diff touches the list, the skills get read.
+
+## Agents — `martin-pr`
+
+Subagents run the review in parallel over the diff. **They install only for Claude Code and OpenCode** (Codex and Copilot use incompatible agent formats). Where they are unavailable, fall back to the skills in the last column and say which path you took.
+
+| Trigger in the diff | Agent | Fallback skill |
+|---|---|---|
+| Every change | `code-reviewer` | `code-review-and-quality` |
+| `.ts` / `.js` | `typescript-reviewer` | `coding-standards` |
+| React components | `react-reviewer` | `react-patterns` |
+| `.vue` | `vue-reviewer` | `vue-patterns` |
+| Python / Go / Rust / Java / PHP | `python-reviewer`, `go-reviewer`, `rust-reviewer`, `java-reviewer`, `php-reviewer` | the matching `*-patterns` skill |
+| SQL, schema, migrations | `database-reviewer` | `postgres-patterns`, `database-migrations` |
+| The security trigger list above | `security-reviewer` | `security-review`, `security-and-hardening` |
+| New or changed behavior | `pr-test-analyzer` | `tdd-workflow` |
+| `catch` blocks, optional chaining over failures | `silent-failure-hunter` | `error-handling` |
+| New public types or interfaces | `type-design-analyzer` | `api-and-interface-design` |
+| Hot path or measured regression | `performance-optimizer` | `performance-optimization` |
+| The diff grew layers | `code-simplifier` | `ponytail-review`, `code-simplification` |
+
+Others worth knowing, outside the review set: `architect` and `planner` (design exploration in stage 1), `code-explorer` (locating behavior in an unfamiliar repo), `build-error-resolver` (a red build with an opaque error), `e2e-runner` (driving the browser suite), `refactor-cleaner` (dead code after a change lands).
+
+## When a signal fires but the skill would not help
+
+Say so and move on. A routing table that gets followed ritually into irrelevant advice is worse than one that gets followed with judgment — but the judgment has to be **stated**, not silent. One line is enough: "skipped `redis-patterns`; the cache here is a request-scoped map, not Redis."
