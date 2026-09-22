@@ -18,13 +18,14 @@ Every name below was verified present in this repo. If one is genuinely not inst
 |---|---|---|
 | Starting from a vague ask, no written spec | `spec-driven-development` | P |
 | A spec exists, needs breaking into tasks | `planning-and-task-breakdown`, `writing-plans` | P |
+| The plan proposes any structure at all — a class, an interface, a layer, a flag, a config key | `ponytail` | P, every W green point |
 | Work spans more than one file | `incremental-implementation` | W |
 | Any behavior change at all | `test-driven-development` or `tdd-workflow` | W |
 | About to claim something works | `verification-loop` | V |
-| Before opening the PR | `code-review-and-quality`, `requesting-code-review` | R |
+| Before opening the PR | `ponytail-review` (one-line-per-finding pass over the diff), `code-review-and-quality`, `requesting-code-review` | R |
 | Review feedback came back | `receiving-code-review` | R |
 | Branching, commit messages, release/versioning | `git-workflow`, `git-workflow-and-versioning` | W, R |
-| The design is growing layers | `ponytail-review`, `code-simplification`, `karpathy-guidelines` | P, R |
+| The diff grew layers | `ponytail-review`, `code-simplification`, `karpathy-guidelines` | V, R |
 | A decision shapes the codebase | `architecture-decision-records`, `domain-modeling` | P |
 | Unfamiliar repo | `codebase-onboarding`, `codebase-design` | P |
 | No house style is evident | `coding-standards` | W |

@@ -71,7 +71,16 @@ Do not start the next task while the current one is red.
 
 The plan set the shape. While implementing, the pressure to add structure shows up anyway — a helper "while we're here", an interface because there might be a second provider, a config value that has never varied.
 
-Every one of those goes through the gate in `design-principles.md`: what does it remove that exists **today**? No answer, no abstraction. Write the duplicated line and note it. `ponytail-review` and `code-simplifier` exist for this and cost far less than the refactor that unwinds a speculative layer later.
+Every one of those goes through the gate in `design-principles.md`: what does it remove that exists **today**? No answer, no abstraction. Write the duplicated line and note it.
+
+**Run the laziness gate at every green point**, before commit. This is the single most-leveraged habit of this workflow. Re-load `ponytail` for each task and ask:
+
+- *Did the task actually need this structure?* If not, delete before commit.
+- *Did I re-implement something the standard library or framework already gives?* Replace.
+- *Did I add a new dependency for one function?* Inline it instead.
+- *Is anything in the diff satisfying a diagram rather than removing a dependency?* Cut it.
+
+A lazy check that finds nothing is still worth running — over-engineering has to win three times in a row to justify itself, so the cost of catching one is high and the cost of the check itself is low. `ponytail-review` and `code-simplifier` are the diff-level passes for this same pressure, used in `martin-verify` and `martin-pr`.
 
 Conversely, when the diagnosis from stage 1 named a real problem — duplication at three call sites, a swallowed error, a leaked concrete driver — fix it as part of the task it belongs to, and say which principle it resolved.
 

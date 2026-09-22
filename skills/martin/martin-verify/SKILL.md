@@ -68,7 +68,21 @@ If new code is under-covered, say so plainly rather than quietly moving on. Rout
 
 ## 5. Re-check the diagnosis
 
-Stage 1 named specific problems and deferred specific patterns. Confirm the change actually resolved what it claimed to, and that no deferred pattern got built anyway during implementation. Route to `ponytail-review` or `code-simplification` if the diff grew layers.
+Stage 1 named specific problems and deferred specific patterns. Confirm the change actually resolved what it claimed to, and that no deferred pattern got built anyway during implementation.
+
+Then run `ponytail-review` against the full diff (one-line-per-finding pass) **before** the deeper review agents. The order matters: over-engineering findings are easier to spot when read as a flat list, and they tend to color how the rest of the review reads. Expected output shape:
+
+```
+LAZINESS GATE
+  cut: src/auth/wrap.ts          # re-implements httpOnly cookie check
+  cut: src/config/extras.yaml    # keys with no consumer
+  uncut: 0
+  deferred from stage 1: 0
+```
+
+Anything in `cut` either gets deleted before stage 4 or moves to **Findings** in the PR with a justification, the same way MEDIUM/LOW review notes do. `ponytail-review` is the diff-level pass; `ponytail` (no `-review`) is the per-task gate that already fired in `martin-work`. Both belong in the loop.
+
+Route to `code-simplification` for the same pressure on a PR-sized change.
 
 ## 6. Hand the user a manual checklist
 

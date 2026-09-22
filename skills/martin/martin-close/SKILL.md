@@ -35,7 +35,11 @@ For each entry, pick one:
 
 A deferred pattern recorded **with its trigger** is a decision someone can act on. Recorded without one it is a wish, and it will be reread as sloppiness. If you cannot state the trigger now, that is a signal the deferral was never justified — say so.
 
-## 2. Confirm it actually worked where it shipped
+## 2. Capture what got deleted
+
+`ponytail-review` and the per-task laziness gate in `martin-work` should have already cut anything that did not earn its keep. Record what they caught, because the pattern of "things this codebase needs cut" is signal for future you — every time you reach for an abstraction that gets caught, it is evidence that the next plan should be more skeptical. The `ponytail-debt` skill exists to harvest this — write the cuts there or in the project log.
+
+## 3. Confirm it actually worked where it shipped
 
 `martin-verify` proved it worked locally. That is not the same claim as it working in the environment users touch.
 
@@ -44,7 +48,7 @@ A deferred pattern recorded **with its trigger** is a decision someone can act o
 
 Report what you checked and what remains unobserved. **"It merged" is not evidence it works.**
 
-## 3. Tidy the paper trail
+## 4. Tidy the paper trail
 
 - Archive the plan or OpenSpec change, following whatever convention the repo already uses for shipped work
 - Close the issue with a one-line result, not a restatement of the title
@@ -53,7 +57,7 @@ Report what you checked and what remains unobserved. **"It merged" is not eviden
 
 Findings that are neither fixed nor tracked are just noise you paid to generate.
 
-## 4. Capture the one thing worth changing
+## 5. Capture the one thing worth changing
 
 Exactly one, and only if it is real. Not a ritual — most changes teach nothing and forcing a lesson produces clutter that makes the genuine ones harder to find.
 
@@ -66,7 +70,7 @@ Worth recording:
 
 Route to `continuous-learning-v2`, `growth-log` or `knowledge-ops` when the project keeps that kind of log. Otherwise put it in the ADR or the issue and move on.
 
-## 5. Report
+## 6. Report
 
 ```text
 RECORDED:   <decisions written down, and where>

@@ -72,11 +72,12 @@ Route to `codebase-onboarding` or the `code-explorer` agent when the repo is unf
 
 This is the stage's real work. Apply `design-principles.md`:
 
-1. **Name what is wrong**, with evidence. "`OrderService` changes for both pricing and notification reasons — SRP, see `order.service.ts:40` and `:210`." Coupling and cohesion claims must point at the diff or the imports.
-2. **Run the gate** on anything you are tempted to introduce. Three questions, answered in writing. No answer to "what exists today that this removes?" means it does not get built.
-3. **Record what you deferred**, with the trigger that would change the answer.
+1. **Load the laziness gate**, first — `ponytail`. Ask the question it exists to ask of the whole work, not of pieces: *does this task need to exist at all, and what is the smallest correct change?* A feature whose value is unclear, a migration that re-shapes a table nobody queried badly, an abstraction to satisfy a diagram — all of these default to "delete", with the burden of proof on writing them.
+2. **Name what is wrong**, with evidence. "`OrderService` changes for both pricing and notification reasons — SRP, see `order.service.ts:40` and `:210`." Coupling and cohesion claims must point at the diff or the imports.
+3. **Run the gate** on anything you are tempted to introduce. Three questions, answered in writing. No answer to "what exists today that this removes?" means it does not get built.
+4. **Record what you deferred**, with the trigger that would change the answer.
 
-Then, before proposing structure, route to `ponytail-review` / `karpathy-guidelines` and ask the question they exist to ask: *does this task need to exist at all, and what is the smallest correct change?*
+Route to `ponytail-review` and `karpathy-guidelines` for the same question applied at a lower level — across variations of the same idea, or against over-engineering vocabulary.
 
 The plan's default shape is the smallest change that satisfies the tests. Everything beyond that has to argue for itself.
 

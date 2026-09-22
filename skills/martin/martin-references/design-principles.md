@@ -18,6 +18,17 @@ If (1) is empty, stop — you are designing for a future you cannot see. Record 
 
 **Rule of three.** Two occurrences are a coincidence; three are a pattern. Extracting at two is usually premature — the second occurrence rarely shows you the real axis of variation, so the abstraction you build at two is the wrong one often enough to not be worth it.
 
+## Ponytail pressure — does this task need to exist at all?
+
+The `ponytail` skill is the standard-library version of this gate. Load it whenever the three-question gate above is in play, especially during `martin-plan` and at every green point in `martin-work` and `martin-verify`. Its question, asked of the work as a whole, is: **does this code need to exist?**
+
+- **Would not writing it be cheaper than writing it correctly?** A complex feature with no clear caller, a migration to a "cleaner" data shape nobody queried badly, an abstraction to satisfy a diagram — all of them have a default of "delete", and the burden of proof is on the author.
+- **Is the implementation the smallest one that satisfies the tests?** Anything beyond "passes the test" is ship fuel. "Refactor after green" is a deferred cost paid with interest; "delete what I added speculatively while implementing" is paid now.
+- **Standard library or platform first, custom code last.** A helper that re-implements what `Map`, `lodash`, `std::fs`, `path`, `Promise.all`, or the framework's own utility does is almost always a net loss even when it is shorter — because the second reader has to learn both the helper and what it shadows.
+- **Native feature before new dependency.** A package that does one thing the runtime already does, badly or well, is not an asset. The cost is the install footprint, the supply-chain surface, the version pin in CI, the read-the-source-when-it-breaks tax.
+
+The shortcut form: when in doubt, write the line. Refactor when the third occurrence pays for the abstraction. Do not introduce a configuration value that has never varied. Do not add an event with one subscriber "for extensibility". A wrapper that only forwards is a tax. A spec with one implementation is not dependency inversion, it is ceremony (see DIP caveat below).
+
 ## SOLID — smell, evidence, minimal fix
 
 | | Smell that it is violated | Evidence to cite | Minimal fix | Do **not** |
@@ -60,7 +71,9 @@ These are over-engineering with a principle cited as cover. Call them out in pla
 - An abstract base class introduced before the second subclass exists
 - A layer added to satisfy a diagram rather than to remove a dependency
 
-The `ponytail-review`, `code-simplification` and `karpathy-guidelines` skills exist for exactly this pressure. Route to them (see `../martin-references/skill-routing.md`) rather than relitigating it from memory.
+The `ponytail`, `ponytail-review`, `code-simplification` and `karpathy-guidelines` skills exist for exactly this pressure. Route to them (see `../martin-references/skill-routing.md`) rather than relitigating it from memory.
+
+**Notice the name `ponytail` is on the list twice.** The first one is the **principle** — the laziness gate, loaded during planning and at every green commit. The second one is the **review** — a one-line-per-finding pass over the diff, which belongs in `martin-verify` and `martin-pr`. Both matter, at different moments. Conflating them — "we already loaded ponytail" — skips the gate that is actually doing the work.
 
 ## Recording a rejected pattern
 
