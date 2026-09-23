@@ -31,7 +31,7 @@ For each entry, pick one:
 |---|---|
 | Shapes the codebase — a boundary, a dependency direction, a data model | An ADR. Route to `architecture-decision-records` |
 | A local "when X happens, do Y" | A comment at the site, next to the duplication it justifies |
-| Project-wide habit or preference | Project memory — route to `ck` or `continuous-learning-v2` |
+| Project-wide habit or preference | Project memory — route to `ck` |
 
 A deferred pattern recorded **with its trigger** is a decision someone can act on. Recorded without one it is a wish, and it will be reread as sloppiness. If you cannot state the trigger now, that is a signal the deferral was never justified — say so.
 
@@ -68,7 +68,7 @@ Worth recording:
 - a repeated manual step that wants automating
 - a trap in this codebase that cost time and will cost it again
 
-Route to `continuous-learning-v2`, `growth-log` or `knowledge-ops` when the project keeps that kind of log. Otherwise put it in the ADR or the issue and move on.
+Route to `ck` when the project keeps a memory. Otherwise put it in the ADR or the issue and move on.
 
 ## 6. Report
 

@@ -71,7 +71,7 @@ These are over-engineering with a principle cited as cover. Call them out in pla
 - An abstract base class introduced before the second subclass exists
 - A layer added to satisfy a diagram rather than to remove a dependency
 
-The `ponytail`, `ponytail-review`, `code-simplification` and `karpathy-guidelines` skills exist for exactly this pressure. Route to them (see `../martin-references/skill-routing.md`) rather than relitigating it from memory.
+The `ponytail`, `ponytail-review` and `karpathy-guidelines` skills exist for exactly this pressure. Route to them (see `../martin-references/skill-routing.md`) rather than relitigating it from memory.
 
 **Notice the name `ponytail` is on the list twice.** The first one is the **principle** — the laziness gate, loaded during planning and at every green commit. The second one is the **review** — a one-line-per-finding pass over the diff, which belongs in `martin-verify` and `martin-pr`. Both matter, at different moments. Conflating them — "we already loaded ponytail" — skips the gate that is actually doing the work.
 

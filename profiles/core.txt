@@ -1,0 +1,52 @@
+# core — stack-agnostic, one canonical skill per concern. See CANON.md for why
+# each was picked and what it was picked over. Not meant to be installed alone:
+# ts-web and py-web include it.
+
+martin-plan
+martin-work
+martin-verify
+martin-pr
+martin-close
+
+spec-driven-development
+planning-and-task-breakdown
+ponytail
+ponytail-review
+ponytail-debt
+karpathy-guidelines
+incremental-implementation
+test-driven-development
+systematic-debugging
+verification-before-completion
+code-review-and-quality
+receiving-code-review
+git-workflow-and-versioning
+security-and-hardening
+api-design
+contract-first
+error-handling
+architecture-decision-records
+codebase-design
+codebase-onboarding
+coding-standards
+ci-cd-and-automation
+shipping-and-launch
+docker-patterns
+observability-and-instrumentation
+canary-watch
+performance-optimization
+ck
+find-skills
+
+# Review agents every stack gets. martin-pr dispatches these.
+agent:code-reviewer
+agent:security-reviewer
+agent:database-reviewer
+agent:pr-test-analyzer
+agent:silent-failure-hunter
+agent:type-design-analyzer
+agent:performance-optimizer
+agent:code-simplifier
+agent:code-explorer
+agent:build-error-resolver
+agent:refactor-cleaner

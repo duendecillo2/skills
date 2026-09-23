@@ -1,0 +1,12 @@
+# py-web — Django or Flask + PostgreSQL, React frontend.
+#
+#   ./install.sh --profile py-web
+#
+# Same core, frontend and data layers as ts-web; only the backend layer
+# differs. Switching between the two is one command either way.
+
+@core
+@web-react
+@data
+@py-backend
+@docs

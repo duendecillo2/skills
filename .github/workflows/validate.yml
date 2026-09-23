@@ -28,6 +28,15 @@ jobs:
       - name: Installer dry run, opt-in collection
         run: ./install.sh --dry-run --claude afrus
 
+      # Every shipped profile has to resolve: a typo in a layer exits 2 here
+      # instead of silently installing less than intended.
+      - name: Installer dry run, every profile
+        run: |
+          for p in ts-web py-web; do
+            ./install.sh --dry-run --claude --opencode --profile "$p" > /dev/null
+            echo "$p resolves"
+          done
+
       # Every agent has to survive the OpenCode conversion. One invalid file
       # makes OpenCode reject its entire configuration, taking the skills down
       # with it, so this is checked for all of them rather than spot-checked.

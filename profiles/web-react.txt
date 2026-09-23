@@ -1,0 +1,13 @@
+# web-react — the frontend both stacks share. React always.
+
+react-patterns
+nextjs-turbopack
+react-performance
+react-testing
+e2e-testing
+browser-testing-with-devtools
+frontend-a11y
+ui-ux-pro-max
+
+agent:react-reviewer
+agent:e2e-runner

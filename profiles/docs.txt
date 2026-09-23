@@ -1,0 +1,8 @@
+# docs — writing and file-format deliverables. File-type triggers, so they
+# barely compete with anything else in the index.
+
+doc-coauthoring
+docx
+pdf
+pptx
+xlsx

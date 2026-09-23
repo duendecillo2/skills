@@ -64,7 +64,7 @@ What works is scoped, per-feature completeness tests that run under the normal t
 
 Where the project has a coverage command, run it and report the delta **for the files you touched**. Whole-repo percentage is noise.
 
-If new code is under-covered, say so plainly rather than quietly moving on. Route to `pr-test-analyzer` (agent) or `tdd-workflow` to decide whether the gap is behavioural or cosmetic.
+If new code is under-covered, say so plainly rather than quietly moving on. Route to `pr-test-analyzer` (agent) or `test-driven-development` to decide whether the gap is behavioural or cosmetic.
 
 ## 5. Re-check the diagnosis
 
@@ -82,7 +82,7 @@ LAZINESS GATE
 
 Anything in `cut` either gets deleted before stage 4 or moves to **Findings** in the PR with a justification, the same way MEDIUM/LOW review notes do. `ponytail-review` is the diff-level pass; `ponytail` (no `-review`) is the per-task gate that already fired in `martin-work`. Both belong in the loop.
 
-Route to `code-simplification` for the same pressure on a PR-sized change.
+The `code-simplifier` agent applies the same pressure to a PR-sized change.
 
 ## 6. Hand the user a manual checklist
 

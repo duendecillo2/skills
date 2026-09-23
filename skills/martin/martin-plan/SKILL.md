@@ -83,7 +83,7 @@ The plan's default shape is the smallest change that satisfies the tests. Everyt
 
 ## 5. Route to the catalog
 
-Walk the routing table against what this change will touch and **name the skills you loaded**. The security trigger list is not a judgment call — if the change touches auth, user input reaching a query or path, secrets, uploads, outbound URLs, payments, or personal data, `security-review` and `security-and-hardening` get read at plan time, not at review time.
+Walk the routing table against what this change will touch and **name the skills you loaded**. The security trigger list is not a judgment call — if the change touches auth, user input reaching a query or path, secrets, uploads, outbound URLs, payments, or personal data, `security-and-hardening` (and `django-security` in a Django project) gets read at plan time, not at review time.
 
 ## 6. Write the plan
 

@@ -1,0 +1,13 @@
+# py-backend — Django and Flask.
+
+python-patterns
+python-testing
+django-patterns
+django-tdd
+django-security
+django-celery
+flask
+
+agent:python-reviewer
+agent:django-reviewer
+agent:django-build-resolver

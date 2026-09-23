@@ -116,12 +116,58 @@ else
     while IFS= read -r line || [ -n "$line" ]; do
       line="${line%%#*}"; line="$(printf '%s' "$line" | tr -d '[:space:]')"
       [ -z "$line" ] && continue
+      case "$line" in
+        @*)
+          [ -f "profiles/${line#@}.txt" ] || { fail "$p includes a layer that does not exist: $line"; bad_profile=1; }
+          continue ;;
+        agent:*)
+          [ -n "$(find agents -name "${line#agent:}.md" -print -quit 2>/dev/null)" ] \
+            || { fail "$p names an agent that does not exist: ${line#agent:}"; bad_profile=1; }
+          continue ;;
+      esac
       [ -d "skills/$line" ] && continue
       found="$(find skills -mindepth 2 -maxdepth 3 -type d -name "$line" -exec test -f '{}/SKILL.md' ';' -print -quit)"
       [ -n "$found" ] || { fail "$p names something that is neither a collection nor a skill: $line"; bad_profile=1; }
     done < "$p"
   done
   [ "$bad_profile" -eq 0 ] && pass "every profile resolves ($(ls profiles/*.txt | wc -l) profile(s))"
+fi
+
+# --- canon: one skill per concern --------------------------------------------
+# profiles/CANON.md picks one skill per concern and parks the rest as
+# alternates. The point is fewer skills competing for the same trigger, and it
+# only holds if nothing quietly routes back to an alternate. Column 3 of each
+# table row is the canonical pick, column 4 the alternates.
+head_ "canon"
+CANON="profiles/CANON.md"
+if [ ! -f "$CANON" ]; then
+  skip "no $CANON"
+else
+  canon_col() { grep '^|' "$CANON" | awk -F'|' -v c="$1" '{print $c}' | grep -oE '`[a-z][a-z0-9-]+`' | tr -d '`' | sort -u; }
+  canonical="$(canon_col 3)"; alternates="$(canon_col 4)"
+  all_skills="$(find skills -mindepth 2 -maxdepth 3 -type d -exec test -f '{}/SKILL.md' ';' -print | xargs -n1 basename | sort -u)"
+  layered="$(cat profiles/*.txt | sed 's/#.*//' | tr -d ' \t' | grep -vE '^(@|agent:|$)' | sort -u)"
+  bad_canon=0
+
+  while IFS= read -r n; do
+    [ -z "$n" ] && continue
+    grep -qxF "$n" <<<"$all_skills" || { fail "CANON picks a skill that does not exist: $n"; bad_canon=1; continue; }
+    grep -qxF "$n" <<<"$layered"    || { fail "CANON picks $n, but no profile layer installs it"; bad_canon=1; }
+    grep -qxF "$n" <<<"$alternates" && { fail "CANON lists $n as both canonical and alternate"; bad_canon=1; }
+  done <<<"$canonical"
+
+  while IFS= read -r n; do
+    [ -z "$n" ] && continue
+    # "Kept, not deleted" is the promise. An alternate that vanished breaks it.
+    grep -qxF "$n" <<<"$all_skills" || { fail "CANON parks an alternate that is no longer in the repo: $n"; bad_canon=1; }
+    grep -qxF "$n" <<<"$layered" && { fail "a profile layer installs $n, which CANON marks as an alternate"; bad_canon=1; }
+    if grep -rqw --include='*.md' "\`$n\`" skills/martin 2>/dev/null; then
+      fail "martin routes to $n, which CANON marks as an alternate: $(grep -rlw --include='*.md' "\`$n\`" skills/martin | tr '\n' ' ')"
+      bad_canon=1
+    fi
+  done <<<"$alternates"
+
+  [ "$bad_canon" -eq 0 ] && pass "$(wc -l <<<"$canonical") canonical, $(wc -l <<<"$alternates") alternates kept; no profile or martin file names an alternate"
 fi
 
 # --- shared references resolve once installed --------------------------------

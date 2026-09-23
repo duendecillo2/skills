@@ -152,31 +152,54 @@ shared_for() {
   for shared in "$coll"/*references; do [ -d "$shared" ] && echo "$shared"; done
 }
 
-ENTRIES=()
-if [ -n "$PROFILE" ]; then
-  # A profile line is either a collection name or a bare skill name. Skill names
-  # are globally unique - lib/validate.sh enforces it - so a bare name is
-  # unambiguous, which is what lets a profile trim *inside* a collection rather
-  # than only picking whole ones. That matters: ecc alone is 281 skills, and the
-  # point of a profile is a smaller index for the model to choose from.
-  pfile="$ROOT/profiles/$PROFILE.txt"
+ENTRIES=(); PROFILE_AGENTS=(); read_layers=" "
+
+# Reads one profile file into ENTRIES and PROFILE_AGENTS. A line is one of:
+#   <collection>   the whole collection
+#   <skill>        just that skill. Names are unique across collections -
+#                  lib/validate.sh enforces it - so a bare name is unambiguous,
+#                  which is what lets a profile trim *inside* ecc's 281
+#   @<layer>       another file in profiles/, read in place. This is how ts-web
+#                  and py-web share core, web-react and data instead of each
+#                  carrying a copy that drifts
+#   agent:<name>   one agent. A profile installs exactly the agents it lists
+read_profile() {
+  local name="$1" from="$2" pfile="$ROOT/profiles/$1.txt" line d
   if [ ! -f "$pfile" ]; then
-    echo "${red}unknown profile: $PROFILE${off}" >&2
-    echo "available: $(ls "$ROOT/profiles"/*.txt 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.txt$//' | tr '\n' ' ')" >&2
+    echo "${red}unknown profile: $name${off}${from:+ (included from $from)}" >&2
+    echo "available: $(ls "$ROOT/profiles"/*.txt 2>/dev/null | xargs -n1 basename | sed 's/\.txt$//' | tr '\n' ' ')" >&2
     exit 2
   fi
+  # A layer read twice - two profiles both pulling in core, or a cycle - is read once.
+  case "$read_layers" in *" $name "*) return ;; esac
+  read_layers="$read_layers$name "
+
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%%#*}"; line="$(printf '%s' "$line" | tr -d '[:space:]')"
     [ -z "$line" ] && continue
-    if [ -d "$SRC/$line" ]; then
-      while IFS= read -r d; do ENTRIES+=("$d"); done < <(collection_entries "$line")
-    else
-      d="$(find "$SRC" -mindepth 2 -maxdepth 3 -type d -name "$line" -exec test -f '{}/SKILL.md' ';' -print | head -1)"
-      [ -n "$d" ] || { echo "${red}profile $PROFILE names something that is neither a collection nor a skill: $line${off}" >&2; exit 2; }
-      ENTRIES+=("$d")
-      while IFS= read -r s; do ENTRIES+=("$s"); done < <(shared_for "$d")
-    fi
+    case "$line" in
+      @*)
+        read_profile "${line#@}" "$name" ;;
+      agent:*)
+        d="${line#agent:}"
+        [ -n "$(find "$AGENTS_SRC" -name "$d.md" -print -quit 2>/dev/null)" ] \
+          || { echo "${red}profile $name names an agent that does not exist: $d${off}" >&2; exit 2; }
+        PROFILE_AGENTS+=("$d") ;;
+      *)
+        if [ -d "$SRC/$line" ]; then
+          while IFS= read -r d; do ENTRIES+=("$d"); done < <(collection_entries "$line")
+        else
+          d="$(find "$SRC" -mindepth 2 -maxdepth 3 -type d -name "$line" -exec test -f '{}/SKILL.md' ';' -print | head -1)"
+          [ -n "$d" ] || { echo "${red}profile $name names something that is neither a collection nor a skill: $line${off}" >&2; exit 2; }
+          ENTRIES+=("$d")
+          while IFS= read -r s; do ENTRIES+=("$s"); done < <(shared_for "$d")
+        fi ;;
+    esac
   done < "$pfile"
+}
+
+if [ -n "$PROFILE" ]; then
+  read_profile "$PROFILE" ""
 else
   for c in "${COLLECTIONS[@]}"; do
     while IFS= read -r d; do ENTRIES+=("$d"); done < <(collection_entries "$c")
@@ -187,8 +210,15 @@ fi
 # references dir. Installing the same path twice is harmless but the counts lie.
 mapfile -t ENTRIES < <(printf '%s\n' "${ENTRIES[@]}" | awk 'NF && !seen[$0]++')
 [ ${#ENTRIES[@]} -eq 0 ] && { echo "${red}nothing to install${off}" >&2; exit 2; }
+if [ ${#PROFILE_AGENTS[@]} -gt 0 ]; then
+  mapfile -t PROFILE_AGENTS < <(printf '%s\n' "${PROFILE_AGENTS[@]}" | awk 'NF && !seen[$0]++')
+fi
 
-installed=0; skipped=0; replaced=0
+# The names this run wants present, for the sync below.
+WANTED_SKILLS=" $(for e in "${ENTRIES[@]}"; do printf '%s ' "$(basename "$e")"; done)"
+WANTED_AGENTS=" ${PROFILE_AGENTS[*]:-} "
+
+installed=0; skipped=0; replaced=0; pruned=0
 for target in "${TARGETS[@]}"; do
   echo "${bold}=== $target${off} ${dim}(skills)${off}"
   [ "$DRY" -eq 1 ] || mkdir -p "$target"
@@ -217,6 +247,25 @@ for target in "${TARGETS[@]}"; do
     fi
     installed=$((installed + 1))
   done
+
+  # A profile describes the whole installed set, not an addition to it -
+  # otherwise switching from ts-web to py-web would leave every Nest skill
+  # behind. Only symlinks into this repo are ours to remove; anything else in
+  # the directory was put there by someone else and stays.
+  if [ -n "$PROFILE" ] && [ -d "$target" ]; then
+    for existing in "$target"/*; do
+      [ -L "$existing" ] || continue
+      [[ "$(readlink -f "$existing")" == "$SRC"/* ]] || continue
+      name="$(basename "$existing")"
+      case "$WANTED_SKILLS" in *" $name "*) continue ;; esac
+      if [ "$DRY" -eq 1 ]; then
+        echo "  ${dim}would remove${off} $name ${dim}(not in profile $PROFILE)${off}"
+      else
+        rm -f "$existing"
+      fi
+      pruned=$((pruned + 1))
+    done
+  fi
   echo
 done
 
@@ -234,7 +283,14 @@ done
 #   Codex       - TOML, and a different schema again. Not attempted.
 #   Copilot     - no documented per-user agents directory. Not attempted.
 # ---------------------------------------------------------------------------
-a_installed=0; a_skipped=0; a_converted=0; a_unsupported=()
+a_installed=0; a_skipped=0; a_converted=0; a_pruned=0; a_unsupported=()
+
+# Ours: a symlink into this repo (Claude Code) or a file the converter stamped
+# (OpenCode). Anything else in an agents directory belongs to the user.
+agent_is_ours() {
+  { [ -L "$1" ] && [[ "$(readlink -f "$1")" == "$AGENTS_SRC"/* ]]; } \
+    || grep -q "generated-by: duendecillo2/skills" "$1" 2>/dev/null
+}
 
 if [ "$WANT_AGENTS" -eq 1 ] && [ -d "$AGENTS_SRC" ]; then
   agent_collections=()
@@ -279,16 +335,19 @@ print("\n".join(cfg.get("agent") or {}))
         name="$(basename "$src_agent" .md)"
         dest="$adir/$name.md"
 
+        # A profile installs exactly the agents it lists; the sync below
+        # removes the rest.
+        if [ -n "$PROFILE" ]; then
+          case "$WANTED_AGENTS" in *" $name "*) ;; *) continue ;; esac
+        fi
+
         if [ -n "$plugin_agents" ] && grep -qxF "$name" <<<"$plugin_agents"; then
           echo "  ${dim}skip${off} $name ${dim}(the ECC OpenCode plugin already provides it)${off}"
           continue
         fi
 
         if [ -e "$dest" ] || [ -L "$dest" ]; then
-          # Ours is either a symlink into this repo or a file we generated and
-          # stamped. Anything else belongs to the user.
-          if { [ -L "$dest" ] && [[ "$(readlink -f "$dest")" == "$AGENTS_SRC"/* ]]; } \
-            || grep -q "generated-by: duendecillo2/skills" "$dest" 2>/dev/null; then
+          if agent_is_ours "$dest"; then
             [ "$DRY" -eq 1 ] || rm -f "$dest"
           else
             echo "  ${yel}SKIP${off} $name ${dim}(already exists and is not managed by this repo)${off}"
@@ -318,6 +377,21 @@ print("\n".join(cfg.get("agent") or {}))
         a_installed=$((a_installed + 1))
       done
     done
+
+    if [ -n "$PROFILE" ] && [ -d "$adir" ]; then
+      for existing in "$adir"/*.md; do
+        [ -e "$existing" ] || [ -L "$existing" ] || continue
+        agent_is_ours "$existing" || continue
+        name="$(basename "$existing" .md)"
+        case "$WANTED_AGENTS" in *" $name "*) continue ;; esac
+        if [ "$DRY" -eq 1 ]; then
+          echo "  ${dim}would remove${off} $name ${dim}(not in profile $PROFILE)${off}"
+        else
+          rm -f "$existing"
+        fi
+        a_pruned=$((a_pruned + 1))
+      done
+    fi
     echo
   done
 fi
@@ -325,9 +399,11 @@ fi
 echo "${bold}--- summary ---${off}"
 echo "${grn}skills installed:${off} $installed   ${dim}(of which refreshed: $replaced)${off}"
 [ "$skipped" -gt 0 ] && echo "${yel}skills skipped:${off} $skipped unmanaged path(s) left untouched - remove them by hand to let this repo own them"
+[ "$pruned" -gt 0 ] && echo "${grn}skills removed:${off} $pruned no longer in profile $PROFILE ${dim}(still in the repo - reinstall any time)${off}"
 if [ "$WANT_AGENTS" -eq 1 ] && [ -d "$AGENTS_SRC" ]; then
   echo "${grn}agents installed:${off} $a_installed   ${dim}(of which converted for OpenCode: $a_converted)${off}"
   [ "$a_skipped" -gt 0 ] && echo "${yel}agents skipped:${off} $a_skipped unmanaged path(s) left untouched"
+  [ "$a_pruned" -gt 0 ] && echo "${grn}agents removed:${off} $a_pruned no longer in profile $PROFILE"
   [ ${#a_unsupported[@]} -gt 0 ] && echo "${yel}agents not installed for:${off} $(printf '%s ' "${a_unsupported[@]}")${dim}- incompatible agent format, see README${off}"
 fi
 [ "$DRY" -eq 1 ] && echo "${yel}dry run - nothing was written${off}"

@@ -58,7 +58,7 @@ State which skills you loaded. If a signal fires but the skill would not help he
 
 1. Write a test that **reproduces the reported bug**. Run it. It must **fail, and fail for the reported reason** — a test that passes immediately means you have not reproduced the issue. Say so and re-read the request.
 2. Show the user the failing output before fixing anything.
-3. Fix the **root cause**, not the symptom. Route to `systematic-debugging` or `diagnosing-bugs` when the cause is not obvious — guessing at a fix and re-running is not debugging.
+3. Fix the **root cause**, not the symptom. Route to `systematic-debugging` when the cause is not obvious — guessing at a fix and re-running is not debugging.
 4. The test passes. Run the rest of the suite for regressions.
 
 ### Features (`feat/`)
@@ -104,7 +104,7 @@ Conventional commits:
 <type>: <description>
 ```
 
-`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`. Follow the repo's existing convention where it differs. Route to `git-workflow` for branching and history questions.
+`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`. Follow the repo's existing convention where it differs. Route to `git-workflow-and-versioning` for branching and history questions.
 
 Commit at each green point — a green commit is a place the user can return to.
 

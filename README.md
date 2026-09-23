@@ -19,6 +19,7 @@ All four read the same format — a directory containing a `SKILL.md` — so one
 | `taste` | 13 | — | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT |
 | `i-have-adhd` | 1 | — | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) | MIT |
 | `awesome-claude-skills` | 15 | — | [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills) | Apache-2.0 (README only) |
+| `samuel` | 1 | — | [ar4mirez/samuel](https://github.com/ar4mirez/samuel) — just `flask` | MIT |
 | `martin` | 5 | — | this repo | MIT |
 | `afrus` | 4 | — | this repo — **opt-in**, see below | MIT |
 
@@ -39,7 +40,7 @@ That symlinks every collection into whichever tools it finds, so a later `git pu
 ./install.sh --dry-run           # show what would happen, write nothing
 ./install.sh martin ponytail     # only these collections
 ./install.sh afrus               # opt-in collections install only when named
-./install.sh --profile ts-web    # a curated subset instead of everything
+./install.sh --profile ts-web    # one skill per concern, for one stack
 ./install.sh --claude ecc        # only Claude Code, only ecc
 ./install.sh --opencode          # only OpenCode
 ./install.sh --codex vercel      # only Codex, only vercel
@@ -54,15 +55,40 @@ Skills that this repo did not install are **never overwritten** — they're repo
 
 ### Profiles — install a subset, not the catalogue
 
-A tool hands the model every installed skill's description at once to decide which to load. 435 descriptions is a worse choice problem than 114, and most of them describe stacks a given project does not use. A profile is a curated index for one kind of work:
+A tool hands the model every installed skill's description at once to decide which to load. Two things make that choice worse: **size** — 436 descriptions, most for stacks a given project does not use — and **overlap**. The catalogue has three TDD skills, four debugging skills, two git workflows and two security checklists, and skills with overlapping descriptions compete for the same trigger: the one that fires is a coin toss rather than the best one.
+
+A profile fixes both. It installs **one skill per concern**, and only for the stack you are working in:
 
 ```bash
-./install.sh --profile ts-web        # 114 skills instead of 435
+./install.sh --profile ts-web     # Next.js + NestJS + PostgreSQL:  58 skills, 15 agents
+./install.sh --profile py-web     # Django / Flask + PostgreSQL:    62 skills, 16 agents
+./install.sh                      # the full catalogue again:      436 skills, 68 agents
 ```
 
-[`profiles/ts-web.txt`](profiles/ts-web.txt) is the one shipped: Next.js + NestJS + PostgreSQL, working solo. A line in a profile is either a **collection name** (takes the whole thing) or a **bare skill name** (takes just that one) — which matters, because `ecc` alone is 281 skills and picking whole collections could never trim inside it. Bare names work because skill names are unique across collections, and `lib/validate.sh` fails the build if that ever stops being true. Shared `*references/` directories come along automatically.
+**A profile install syncs.** It describes the whole installed set, not an addition to it, so switching from `ts-web` to `py-web` removes the Nest skills instead of leaving them behind. Only what this repo installed is ever removed — a skill or agent you put there yourself is never touched — and nothing is deleted from the repo: every skill stays one `./install.sh` away.
 
-Copy the file and edit it to make your own.
+#### One skill per concern
+
+[`profiles/CANON.md`](profiles/CANON.md) is where the picks are made and argued: for each concern, the canonical skill, the alternates it was chosen over, and why. `security-and-hardening` over `security-review` because it threat-models first and covers SSRF, supply chain and privacy, where the other spends a section on Solana. `test-driven-development` over `tdd-workflow` because it discovers the repo's real test commands before the first RED. And so on, 55 picks over 33 alternates.
+
+The alternates are not deleted — they stay in the repo, and any profile of your own can name them. What `lib/validate.sh` forbids is the *shipped* layers or `martin` naming one, so a routing table cannot quietly drift back to two skills per concern. Change your mind by moving a name between columns in `CANON.md`.
+
+#### Layers
+
+The two profiles share almost everything, so they are composed rather than copied:
+
+| Layer | What | ts-web | py-web |
+|---|---|:-:|:-:|
+| [`core`](profiles/core.txt) | `martin` plus one canonical skill per stack-agnostic concern, and the review agents every stack gets | ✓ | ✓ |
+| [`web-react`](profiles/web-react.txt) | The frontend — React always | ✓ | ✓ |
+| [`data`](profiles/data.txt) | PostgreSQL, migrations, Redis | ✓ | ✓ |
+| [`docs`](profiles/docs.txt) | Word, PDF, slides, spreadsheets — file-type triggers, so nearly free in trigger competition | ✓ | ✓ |
+| [`ts-backend`](profiles/ts-backend.txt) | NestJS, Prisma, Node route handlers; `typescript-reviewer` | ✓ | |
+| [`py-backend`](profiles/py-backend.txt) | Django, Flask, Celery, pytest; `python-reviewer`, `django-reviewer` | | ✓ |
+
+A profile line is a **collection** (the whole thing), a **skill** (just that one — names are unique across collections, and the validator fails if that stops being true, which is what lets a profile trim inside `ecc`'s 281), **`@layer`** to include another file, or **`agent:name`**. A profile installs exactly the agents it lists — with one exception it cannot reach: in OpenCode, the 25 agents the ECC plugin registers stay regardless, because they come from the plugin in `~/.opencode/`, not from this repo. Shared `*references/` directories come along automatically.
+
+Copy a profile and edit it to make your own.
 
 ### Where they go
 
@@ -489,6 +515,7 @@ This repo is MIT. The vendored collections keep their upstream licenses, preserv
 - [`licenses/CAVEMAN-LICENSE`](licenses/CAVEMAN-LICENSE) — Copyright (c) 2026 Julius Brussee — MIT (scoped to `skills/`; the repo's compression engine is separately BSL-1.1 and not vendored here)
 - [`licenses/TASTE-LICENSE`](licenses/TASTE-LICENSE) — Copyright (c) 2026 Leonxlnx — MIT
 - [`licenses/I-HAVE-ADHD-LICENSE`](licenses/I-HAVE-ADHD-LICENSE) — Copyright (c) 2026 Ayoub Ghriss — MIT
+- [`licenses/SAMUEL-LICENSE`](licenses/SAMUEL-LICENSE) — Copyright (c) 2025 ar4mirez — MIT
 - [`licenses/AWESOME-CLAUDE-SKILLS-LICENSE`](licenses/AWESOME-CLAUDE-SKILLS-LICENSE) — Apache-2.0 per the repo's README; no separate LICENSE file upstream
 - [`licenses/ANTHROPIC-SKILLS-LICENSE`](licenses/ANTHROPIC-SKILLS-LICENSE) — **no license upstream** — read before relying on `skills/anthropic/`
 
