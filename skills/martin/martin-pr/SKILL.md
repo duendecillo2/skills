@@ -10,7 +10,7 @@ description: >
 
 # martin-pr
 
-Stage 4 of 5. This stage **only validates the handoff, pushes and opens the PR**. Two hard gates: before push and before opening the PR. Neither is optional.
+Stage 4 of 4. This stage **only validates the handoff, pushes and opens the PR**. Two hard gates: before push and before opening the PR. Neither is optional.
 
 Helper: `../martin-references/scripts/martin-ctl.py`. Read only the run-state file from stage 3 — not the prior conversation.
 
@@ -78,6 +78,6 @@ Opening a PR is a separate explicit instruction. If the user only approved pushi
 
 ## 6. Hand off
 
-After merge, `martin-close` handles the lifecycle record. The PR body's design notes are its input only if recording is warranted; the *Tested Locally* section is evidence, not a log dump.
+There is no fifth stage. Durable decisions, ADRs, deferrals and findings already live in the documented commits and PR body from `martin-verify`; do not create a separate post-merge documentation ritual. Issue closure comes from `Closes #<N>`, and branch cleanup should be repo automation (auto-delete head branch on merge). Post-deploy observation belongs to the deploy/CI/canary system, not to this workflow; never claim production was verified from a merge.
 
-Report back: branch, commit(s), PR URL (if opened), base drift note, and `close` applicability.
+Report back: branch, commit(s), PR URL (if opened), base drift note, and the durable-doc paths (if any).

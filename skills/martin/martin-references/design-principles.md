@@ -32,4 +32,4 @@ Record only decisions a future reader could reopen, and always with a **verifiab
 
 - Local "when X, do Y" → one-line comment at the site: `// Deferred: <what> until <trigger>`, next to the duplicated code it justifies. Default for most deferrals.
 - Architecture, data model, public contract or security boundary → ADR via `architecture-decision-records` (high-risk tier only).
-- Plan → one `Deferred:` line per item; `martin-close` decides whether anything survives to memory.
+- Plan → one `Deferred:` line per item. `martin-verify` persists the ones with a real trigger as an inline comment or ADR in the same change/PR; no trigger means it is dropped, not documented.

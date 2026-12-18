@@ -1,10 +1,11 @@
 ---
 name: martin-verify
 description: >
-  Stage 3 of the martin workflow. Proves an approved change works with the
+  Stage 3 of the 4-stage martin workflow. Proves an approved change works with the
   minimum evidence its risk tier requires: runs the project's real gates with
   compact logs, exercises only affected runtime/UI behavior, checks diff
-  coverage, runs one diff-level laziness review and conditional reviewers, and
+  coverage, runs one diff-level laziness review and conditional reviewers,
+  records durable decisions/ADRs into the same change so they enter the PR, and
   certifies an exact commit. Never reports a gate as passing unless it ran.
   Use after implementing a change, or when the user says "verifica", "corre los
   tests", "verify this", or invokes /martin-verify.
@@ -12,7 +13,7 @@ description: >
 
 # martin-verify
 
-Stage 3 of 5. This is the **single owner** of build/test/lint, coverage, diff-level `ponytail-review` and reviewers; `martin-pr` only publishes the certified state and re-runs none of it. **Never report a gate as passing unless it actually ran in this session after the last edit.**
+Stage 3 of 4. This is the **single owner** of build/test/lint, coverage, diff-level `ponytail-review`, conditional reviewers and durable decisions documentation. There is **no fifth close stage**: anything worth preserving is written and committed here so it enters the same PR. `martin-pr` only publishes the certified state and re-runs none of it. **Never report a gate as passing unless it actually ran in this session after the last edit.**
 
 Helper: `../martin-references/scripts/martin-ctl.py`. Start from the run-state file (`.claude/runs/<branch>.md`); read only that file, the diff and files needed for failures — not the whole prior conversation.
 
@@ -93,13 +94,27 @@ Cut anything that does not earn its keep now (re-run affected gates/runtime). Th
 
 This is the last stage that may edit code. After the final edit and re-check, the certified state must be committed and clean; any later change invalidates the report and sends the change back here.
 
-## 5. Manual test — only when it adds real signal
+## 5. Record durable decisions in this change (replaces any close phase)
+
+Documentation that matters must be part of the PR, not a post-merge ritual. Keep it trigger-driven and terse — no empty ADR, changelog or debt entries.
+
+- For each `Deferred:` item with a **verifiable trigger**:
+  - local "when X, do Y" rule → one-line comment at the code site: `// Deferred: <what> until <trigger>` (default, cheap, visible where it matters);
+  - architecture, data model, public contract or security boundary → ADR via `architecture-decision-records` in the repo's existing ADR directory (create one only if the project convention already has it);
+  - project-wide habit/preference → existing project memory (`ck`) only if already used.
+  - No trigger → drop it; do not document a wish.
+- Carry `MEDIUM`/`LOW` review findings and related bugs into `FINDINGS` for the PR body; accepted or tracked explicitly (open an issue only when the workflow/plan calls for it). Untracked findings become noise.
+- Add rollback/observability notes for hard-to-reverse changes to the state/PR notes. If there is a genuinely reusable lesson, record one concise entry in the project's existing memory/doc convention; `"nothing worth recording"` is a valid, common outcome. Never force a lesson.
+- **Commit ordering:** make code and documentation edits first, commit them, then run the final gate/runtime pass on the final code. A docs-only commit made after gates still must be committed before writing `VERIFIED_AT`; record `docs-only` in the report and do not re-run code gates unless generated code/config/tests changed. `VERIFIED_AT` must always point at the final commit `martin-pr` will push.
+- Verification here proves local/test behavior only. Do not claim it is deployed or confirmed in production; deployment/rollback execution belongs to CI/deploy tooling, not this workflow.
+
+## 6. Manual test — only when it adds real signal
 
 - `MANUAL REQUIRED`: subjective UX/product decisions, third-party/2FA/real-payment steps, or behavior that cannot be responsibly automated. Present a numbered checklist (URL, login, steps, expected result) and wait for the user's confirmation before stage 4.
 - `MANUAL OPTIONAL`: automated evidence covers the behavior; offer a short checklist but do not block.
 - `MANUAL NOT APPLICABLE`: internal fix fully covered by tests (common for `lite`).
 
-## 6. Record the verdict
+## 7. Record the verdict
 
 Append/replace the state file's verification section (compact, machine-readable lines; `martin-pr` parses `VERIFIED_AT`). Example:
 
@@ -108,11 +123,12 @@ VERIFIED_AT api=def5678
 VERIFY tier=standard gates=build:PASS,test:PASS,lint:SKIP(no-script) runtime=POST/login:401,429 coverage:diff-ok
 REVIEWED code-reviewer:clean security-reviewer:skipped(no-trigger)
 FINDINGS LOW: extract constant if reused
+DOCS docs/decisions/0007-token-rotation.md, src/auth/refresh.ts:42, none-else
 MANUAL NOT_APPLICABLE
 NOT_VERIFIED real reverse proxy X-Forwarded-For behavior
 ```
 
 Rules:
-- `VERIFIED_AT <repo>=<short-sha>` only for the final clean commit actually checked; a missing/failed gate means no `VERIFIED_AT` and stop.
+- `VERIFIED_AT <repo>=<short-sha>` only for the final clean commit actually checked (including any doc commits); a missing/failed gate means no `VERIFIED_AT` and stop.
 - `SKIPPED` gates are visible; a gate that did not run is `NOT VERIFIED`, not silent.
 - Report the same compact block to the user and hand off to a fresh session: `/martin-pr <state-file>`.

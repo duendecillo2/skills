@@ -24,7 +24,7 @@ All four read the same format — a directory containing a `SKILL.md` — so one
 | `i-have-adhd` | 1 | — | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) | MIT |
 | `awesome-claude-skills` | 15 | — | [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills) | Apache-2.0 (README only) |
 | `samuel` | 1 | — | [ar4mirez/samuel](https://github.com/ar4mirez/samuel) — just `flask` | MIT |
-| `martin` | 5 | — | this repo | MIT |
+| `martin` | 4 | — | this repo | MIT |
 
 ## Install
 
@@ -57,21 +57,21 @@ The standard profile for the Next.js + NestJS + PostgreSQL stack is `ts-web` (`.
 
 ### Profiles — install a subset, not the catalogue
 
-A tool hands the model every installed skill's description at once to decide which to load. Two things make that choice worse: **size** — 445 descriptions, most for stacks a given project does not use — and **overlap**. The catalogue has three TDD skills, four debugging skills, two git workflows and two security checklists, and skills with overlapping descriptions compete for the same trigger: the one that fires is a coin toss rather than the best one.
+A tool hands the model every installed skill's description at once to decide which to load. Two things make that choice worse: **size** — 444 descriptions, most for stacks a given project does not use — and **overlap**. The catalogue has three TDD skills, four debugging skills, two git workflows and two security checklists, and skills with overlapping descriptions compete for the same trigger: the one that fires is a coin toss rather than the best one.
 
 A profile fixes both. It installs **one skill per concern**, and only for the stack you are working in:
 
 ```bash
-./install.sh --profile ts-web     # Next.js + NestJS + PostgreSQL:  67 skills, 15 agents
-./install.sh --profile py-web     # Django / Flask + PostgreSQL:    68 skills, 16 agents
-./install.sh                      # the full catalogue again:      445 skills, 68 agents
+./install.sh --profile ts-web     # Next.js + NestJS + PostgreSQL:  66 skills, 15 agents
+./install.sh --profile py-web     # Django / Flask + PostgreSQL:    67 skills, 16 agents
+./install.sh                      # the full catalogue again:      444 skills, 68 agents
 ```
 
 **A profile install syncs.** It describes the whole installed set, not an addition to it, so switching from `ts-web` to `py-web` removes the Nest skills instead of leaving them behind. Only what this repo installed is ever removed — a skill or agent you put there yourself is never touched — and nothing is deleted from the repo: every skill stays one `./install.sh` away.
 
 #### One skill per concern
 
-[`profiles/CANON.md`](profiles/CANON.md) is where the picks are made and argued: for each concern, the canonical skill, the alternates it was chosen over, and why. `security-and-hardening` over `security-review` because it threat-models first and covers SSRF, supply chain and privacy, where the other spends a section on Solana. `test-driven-development` over `tdd-workflow` because it discovers the repo's real test commands before the first RED. And so on, 66 picks over 45 alternates. The 2026-12 curation pass behind the current profile is recorded in [`docs/SKILLS-RESEARCH.md`](docs/SKILLS-RESEARCH.md): `ts-web` carries ~5.8k description tokens against ~28.2k for the full catalogue (about 80% less skill-index context), while adding the highest-install official skills for visual direction, shadcn/ui, motion craft, PostgreSQL, auth and TypeScript types.
+[`profiles/CANON.md`](profiles/CANON.md) is where the picks are made and argued: for each concern, the canonical skill, the alternates it was chosen over, and why. `security-and-hardening` over `security-review` because it threat-models first and covers SSRF, supply chain and privacy, where the other spends a section on Solana. `test-driven-development` over `tdd-workflow` because it discovers the repo's real test commands before the first RED. And so on, 66 picks over 45 alternates. The 2026-12 curation pass behind the current profile is recorded in [`docs/SKILLS-RESEARCH.md`](docs/SKILLS-RESEARCH.md): `ts-web` carries ~5.7k description tokens against ~28.0k for the full catalogue (about 80% less skill-index context), while adding the highest-install official skills for visual direction, shadcn/ui, motion craft, PostgreSQL, auth and TypeScript types.
 
 The alternates are not deleted — they stay in the repo, and any profile of your own can name them. What `lib/validate.sh` forbids is the *shipped* layers or `martin` naming one, so a routing table cannot quietly drift back to two skills per concern. Change your mind by moving a name between columns in `CANON.md`.
 
@@ -103,7 +103,7 @@ Copy a profile and edit it to make your own.
 
 Agents land elsewhere and do not go to all four — see [Agents](#agents).
 
-OpenCode skills are not slash commands in the way Claude Code's are. So every installed skill also gets an OpenCode command at `~/.config/opencode/commands/<skill>.md`, which makes it appear in the `/` picker and load that skill. [`commands/`](commands/) holds hand-written commands for the workflows that deserve better descriptions (`/martin-plan`, `/martin-work`, `/martin-verify`, `/martin-pr`, `/martin-close`); every other skill gets a generated command with the same effect. A command installs only when its skill is in the same run, and a profile prunes commands whose skill it drops.
+OpenCode skills are not slash commands in the way Claude Code's are. So every installed skill also gets an OpenCode command at `~/.config/opencode/commands/<skill>.md`, which makes it appear in the `/` picker and load that skill. [`commands/`](commands/) holds hand-written commands for the workflows that deserve better descriptions (`/martin-plan`, `/martin-work`, `/martin-verify`, `/martin-pr`); every other skill gets a generated command with the same effect. A command installs only when its skill is in the same run, and a profile prunes commands whose skill it drops.
 
 > **`~/.opencode/` is not OpenCode's config directory.** It's where the ECC plugin installs itself, and it's a common thing to get wrong. OpenCode's global config lives under `~/.config/opencode/`.
 
@@ -309,29 +309,31 @@ If you want the dropped one instead, copy it out of the upstream repo under a di
 
 ---
 
-## `martin` — the standard five-stage workflow for any project
+## `martin` — the standard four-stage workflow for any project
 
 ```
-/martin-plan ──▶ /martin-work ──▶ /martin-verify ──▶ /martin-pr ──▶ /martin-close
-     │               │                 │                │               │
-  approve         no push        gates + review     push + PR      write down
-  the plan                      + tests only if    (2 gates)     if it matters
+/martin-plan ──▶ /martin-work ──▶ /martin-verify ──▶ /martin-pr
+     │               │                 │                │
+  approve         no push        gates + review     push + PR
+  the plan                      + tests only if    (2 gates)
                                   needed
+                              + durable docs
+                                 in the PR
 ```
 
-The standard workflow: five stages from request to closed loop, with every dependency made optional and the design vocabulary made explicit. It runs in a single repo or several, with or without a `repos.json` registry, with or without OpenSpec, starting from a GitHub issue **or** from a sentence the user typed. Anything it cannot find, it detects and reports rather than refusing to start.
+The standard workflow: four stages from request to merged PR, with durable decisions recorded during `martin-verify` so they enter the PR. There is no post-merge close stage. It runs in a single repo or several, with or without a `repos.json` registry, with or without OpenSpec, starting from a GitHub issue **or** from a sentence the user typed. Anything it cannot find, it detects and reports rather than refusing to start.
 
 ### Risk tiers drive the amount of ceremony
 
 `martin-plan` classifies every task and records it in the run state. Higher tiers add checks; they never remove the non-negotiable floor (clean tree, real gates, no push/PR without approval).
 
-| Tier | Typical change | Plan / work | Verify | Close |
-|---|---|---|---|---|
-| `lite` | Docs, copy, rename, trivial local fix; 1–2 files, <30 lines, no auth/schema/payments/deps/public contract | Short plan; focused test or check | Affected checks only; no coverage/E2E/reviewers/manual by default | Optional one-line cleanup |
-| `standard` | Normal feature or bug across a few files | TDD, batched by vertical slice | Project gates; runtime proof where HTTP/UI behavior changed; one independent reviewer + triggered specialists; diff coverage if available; manual only for subjective UX | Only if a real record/evidence/cleanup exists |
-| `high-risk` | Auth, permissions, payments, personal data, migrations, security, public contracts, architecture, multi-repo, >5 files | Full TDD and design analysis | Full gates + runtime auth/data/rollback evidence + security/stack/db reviewers + manual checklist where needed | Mandatory; production status must distinguish merged/deployed/confirmed/unobserved |
+| Tier | Typical change | Plan / work | Verify + durable docs |
+|---|---|---|---|
+| `lite` | Docs, copy, rename, trivial local fix; 1–2 files, <30 lines, no auth/schema/payments/deps/public contract | Short plan; focused test or check | Affected checks only; no coverage/E2E/reviewers/manual by default; docs only if a real trigger exists |
+| `standard` | Normal feature or bug across a few files | TDD, batched by vertical slice | Project gates; runtime proof where HTTP/UI behavior changed; one independent reviewer + triggered specialists; diff coverage if available; manual only for subjective UX; trigger-bearing ADRs/comments committed with the change |
+| `high-risk` | Auth, permissions, payments, personal data, migrations, security, public contracts, architecture, multi-repo, >5 files | Full TDD and design analysis | Full gates + runtime auth/data/rollback evidence + security/stack/db reviewers + manual checklist where needed; ADR/decision notes and rollback/observability notes included in the PR |
 
-Model guidance: use the stronger reasoning model for `martin-plan` and the review step of `martin-verify`; a balanced coding model for `martin-work` (escalate after two repeated failures on the same test); a cheap/fast model for `martin-pr` and `martin-close`. Keep the two push/PR approval gates separate — automation should never collapse an outward-facing yes.
+Model guidance: use the stronger reasoning model for `martin-plan` and the review step of `martin-verify`; a balanced coding model for `martin-work` (escalate after two repeated failures on the same test); a cheap/fast model for `martin-pr`. Keep the two push/PR approval gates separate — automation should never collapse an outward-facing yes.
 
 ### Minimalism gate, not a textbook
 
@@ -362,15 +364,15 @@ python3 .../martin-references/scripts/martin-ctl.py pre-pr --state <state>  # cl
 
 `martin-verify` is the single owner of build/test/lint, diff coverage, `ponytail-review` and conditional reviewers. Reviewers are dispatched by tier and path triggers (one `code-reviewer` in `standard`; full triggered set in `high-risk`; none in `lite` unless risk appears), receive only the acceptance criteria + `diff -U5` + touched tests, and return terse findings. Technical checks repeat only when code changes; approval gates happen once per decision. `martin-pr` uses `pre-pr` to validate the clean tree, exact `VERIFIED_AT` commits and base-branch drift, then pushes and opens the PR behind its two approval gates — without re-running checks or reviewers. If verification edits code, the fix is committed, affected gates and runtime test re-run, and the SHA updated; if the same failure repeats twice, escalate instead of looping.
 
-### Stage 5 is conditional
+### Documentation lives in verify, not in a fifth stage
 
-Stages 1–4 end at a merged PR; not every change needs a close ritual. `martin-close` runs only where there is value: `lite` gets optional cleanup, `standard` runs only for real deferred decisions, deployed evidence, unfixed findings or cleanup, and `high-risk` is mandatory. It records only trigger-bearing decisions (local comment by default; ADR for architecture/data/contract), distinguishes `MERGED`/`DEPLOYED`/`CONFIRMED`/`UNOBSERVED` instead of equating merge with production proof, tracks or accepts MEDIUM/LOW findings, and captures at most one real lesson — "nothing worth recording" is a normal outcome.
+There is no `martin-close`. Anything durable must exist in the same PR so it survives review and merge:
 
-### Stage 5 exists because nothing else writes anything down
-
-Stages 1–4 end at a merged PR, and every reason the change took the shape it did evaporates with the conversation. On a team that survives in other people's heads. Working solo it survives nowhere, and in six months a deliberately deferred abstraction reads as an oversight.
-
-[`martin-close`](skills/martin/martin-close/SKILL.md) rescues the three things that are expensive to reconstruct: the deferred design decisions **with their triggers** (to an ADR, a comment, or project memory), whether the change actually worked where it shipped rather than just locally, and the one thing worth doing differently — where "nothing worth recording" is an explicitly legitimate answer, because forcing a lesson out of every change produces clutter that buries the real ones.
+- `Deferred:` items with a verifiable trigger → one-line `// Deferred: <what> until <trigger>` comment at the code site, or an ADR via `architecture-decision-records` for architecture/data/public-contract/security decisions (high-risk).
+- No trigger → dropped; never create empty ADRs, changelogs or debt entries. "Nothing worth recording" is a normal outcome.
+- `MEDIUM`/`LOW` findings → tracked or explicitly accepted in the PR body's *Findings* section; rollback/observability notes → PR/state notes.
+- Documentation commits are part of `martin-verify` before its final certification; a docs-only commit after gates still must be committed before `VERIFIED_AT` (no code gates need re-running unless generated files changed).
+- Verify proves local/test behavior only. It never claims production confirmation; deployment/rollback execution and post-deploy observation (canary/CI) stay outside the model workflow. When a PR merges, `Closes #<N>` handles the issue and the repo/CI should auto-delete the branch.
 
 ### Operational rules that are not negotiable
 

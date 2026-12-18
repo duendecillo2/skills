@@ -1,6 +1,6 @@
 # Canon — one skill per concern
 
-The catalogue is 445 skills, and many of them answer the same question. Three TDD skills, four debugging skills, two git workflows, two security checklists. That is not just a larger index: skills with overlapping descriptions **compete for the same trigger**, and the one that fires is a coin toss rather than the best one.
+The catalogue is 444 skills, and many of them answer the same question. Three TDD skills, four debugging skills, two git workflows, two security checklists. That is not just a larger index: skills with overlapping descriptions **compete for the same trigger**, and the one that fires is a coin toss rather than the best one.
 
 This file picks one per concern. The rest stay in the repo — nothing is deleted, and any profile can still name them — but the shipped profiles install only the canonical pick, and `martin` routes only to it.
 
@@ -25,7 +25,7 @@ This file picks one per concern. The rest stay in the repo — nothing is delete
 | REST API design | `api-design` | `api-and-interface-design` | Concrete: status codes, pagination, filtering, versioning, rate limits |
 | Frontend/backend contract | `contract-first` | | |
 | Error handling | `error-handling` | | Covers TypeScript and Python |
-| Recording decisions | `architecture-decision-records` | `documentation-and-adrs`, `domain-modeling` | `martin-close` writes ADRs; one convention, not three |
+| Recording decisions | `architecture-decision-records` | `documentation-and-adrs`, `domain-modeling` | `martin-verify` records trigger-bearing decisions in the same PR; one convention, not three |
 | Module design | `codebase-design` | `hexagonal-architecture` | Deep-module vocabulary fits martin's YAGNI gate. Hexagonal is a full architecture to adopt, not a lens |
 | Unfamiliar repo | `codebase-onboarding` | | |
 | House style | `coding-standards` | | |
@@ -34,7 +34,7 @@ This file picks one per concern. The rest stay in the repo — nothing is delete
 | Production readiness audit | `production-audit` | | Local-evidence pre-launch and post-merge audit: auth, data, payments/webhooks, operations, rollback, launch-critical UX. No external audit service |
 | Containers | `docker-patterns` | | |
 | Observability | `observability-and-instrumentation` | | |
-| Post-deploy check | `canary-watch` | | `martin-close` routes here |
+| Post-deploy check | `canary-watch` | | Outside the model workflow: CI/canary after deploy; merge alone is not production proof |
 | Performance | `performance-optimization` | | Frontend, backend and queries in one |
 | Project memory | `ck` | `continuous-learning-v2`, `growth-log`, `knowledge-ops` | Per-project, deterministic scripts. Four memory systems would each keep a partial record |
 | Finding what the catalogue lacks | `find-skills` | | |

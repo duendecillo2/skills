@@ -11,7 +11,7 @@ description: >
 
 # martin-plan
 
-Stage 1 of 5: `martin-plan` → `martin-work` → `martin-verify` → `martin-pr` → `martin-close`.
+Stage 1 of 4: `martin-plan` → `martin-work` → `martin-verify` → `martin-pr`.
 
 Produce the smallest approved plan that lets a fresh session implement without redoing discovery. **Write no implementation code.**
 
@@ -53,9 +53,9 @@ Apply `design-principles.md` and `ponytail` once to the task as a whole: *does t
 
 | Tier | Criteria | Default depth |
 |---|---|---|
-| `lite` | Docs, copy, styling, renames, trivial local fix; 1–2 files, <30 lines; no auth, schema, payments, deps or public contract | Short plan; focused test/check; verify only affected checks; no agents/coverage/E2E/manual unless risk appears; close optional cleanup |
+| `lite` | Docs, copy, styling, renames, trivial local fix; 1–2 files, <30 lines; no auth, schema, payments, deps or public contract | Short plan; focused test/check; verify only affected checks; no agents/coverage/E2E/manual unless risk appears; durable docs only if real trigger |
 | `standard` | Normal feature or bug across a few files; behavior changes | Full plan with acceptance criteria; TDD; project gates; runtime proof only where behavior crosses HTTP/UI; one independent reviewer + triggered specialists; diff coverage if available; manual only for subjective UX |
-| `high-risk` | Auth, permissions, payments, personal data, schema/migrations, security, public contracts, architecture, multi-repo or >5 files | Full plan; strict TDD; full gates; runtime auth/data/rollback evidence; security + relevant reviewers; manual checklist where applicable; close and post-deploy confirmation mandatory |
+| `high-risk` | Auth, permissions, payments, personal data, schema/migrations, security, public contracts, architecture, multi-repo or >5 files | Full plan; strict TDD; full gates; runtime auth/data/rollback evidence; security + relevant reviewers; manual checklist where applicable; ADR/rollback notes in verify; post-deploy checks outside this workflow |
 
 An escalation discovered during implementation/verification is reported, not silently absorbed.
 

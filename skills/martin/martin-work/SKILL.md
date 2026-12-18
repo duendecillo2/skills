@@ -10,7 +10,7 @@ description: >
 
 # martin-work
 
-Stage 2 of 5. Implement an **already approved** plan. Start from a fresh session and read `.claude/runs/<branch>.md` (the state file) + only the files it names. If no approved plan/state exists, stop and run `martin-plan`.
+Stage 2 of 4. Implement an **already approved** plan. Start from a fresh session and read `.claude/runs/<branch>.md` (the state file) + only the files it names. If no approved plan/state exists, stop and run `martin-plan`.
 
 Helper: `../martin-references/scripts/martin-ctl.py`.
 

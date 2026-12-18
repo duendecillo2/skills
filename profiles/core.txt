@@ -6,7 +6,6 @@ martin-plan
 martin-work
 martin-verify
 martin-pr
-martin-close
 
 spec-driven-development
 planning-and-task-breakdown

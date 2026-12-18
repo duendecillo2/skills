@@ -65,6 +65,6 @@ Missing high-signal pieces added:
 ## Redundancy rules applied
 
 - One canonical skill per concern in `profiles/CANON.md` (66 canonical picks over 45 alternates).
-- The `ts-web` profile now installs 67 skills (plus two shared reference dirs) with ~5.8k description tokens vs ~28.2k for all 445 skills (~80% reduction in skill-index context).
+- The `ts-web` profile now installs 66 skills (plus two shared reference dirs) with ~5.7k description tokens vs ~28.0k for all 444 skills (~80% reduction in skill-index context).
 - Removed from the active profile: duplicate design/generic alternates (`taste-skill` variants, `ui-styling`, ECC motion duplicates, `postgres-patterns` summary), irrelevant stack skills and long-tail domain skills. They remain in the repo and can be re-enabled with a custom profile.
 - `martin-references/skill-routing.md` now routes explicitly to the new canonical skills.
