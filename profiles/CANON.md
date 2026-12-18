@@ -1,6 +1,6 @@
 # Canon — one skill per concern
 
-The catalogue is 436 skills, and many of them answer the same question. Three TDD skills, four debugging skills, two git workflows, two security checklists. That is not just a larger index: skills with overlapping descriptions **compete for the same trigger**, and the one that fires is a coin toss rather than the best one.
+The catalogue is 445 skills, and many of them answer the same question. Three TDD skills, four debugging skills, two git workflows, two security checklists. That is not just a larger index: skills with overlapping descriptions **compete for the same trigger**, and the one that fires is a coin toss rather than the best one.
 
 This file picks one per concern. The rest stay in the repo — nothing is deleted, and any profile can still name them — but the shipped profiles install only the canonical pick, and `martin` routes only to it.
 
@@ -31,6 +31,7 @@ This file picks one per concern. The rest stay in the repo — nothing is delete
 | House style | `coding-standards` | | |
 | CI | `ci-cd-and-automation` | | Solo, CI is the reviewer you don't have |
 | Release and rollout | `shipping-and-launch` | `deployment-patterns` | Staged rollout, rollback plan, launch checklist |
+| Production readiness audit | `production-audit` | | Local-evidence pre-launch and post-merge audit: auth, data, payments/webhooks, operations, rollback, launch-critical UX. No external audit service |
 | Containers | `docker-patterns` | | |
 | Observability | `observability-and-instrumentation` | | |
 | Post-deploy check | `canary-watch` | | `martin-close` routes here |
@@ -38,7 +39,7 @@ This file picks one per concern. The rest stay in the repo — nothing is delete
 | Project memory | `ck` | `continuous-learning-v2`, `growth-log`, `knowledge-ops` | Per-project, deterministic scripts. Four memory systems would each keep a partial record |
 | Finding what the catalogue lacks | `find-skills` | | |
 
-The `martin` skills themselves are in `core` too. The opt-in `afrus` collection is the alternate to them, handled by `OPT_IN_ONLY` in `install.sh` rather than here.
+The `martin` skills themselves are in `core` too.
 
 ## Frontend, React always — layer `web-react`
 
@@ -51,13 +52,17 @@ The `martin` skills themselves are in `core` too. The opt-in `afrus` collection 
 | Browser-level flows | `e2e-testing` | | |
 | Runtime evidence | `browser-testing-with-devtools` | | |
 | Accessibility | `frontend-a11y` | `accessibility` | Web-specific; `accessibility` spans native platforms too |
-| UI and UX quality | `ui-ux-pro-max` | `taste-skill`, `frontend-design`, `design` | Searchable styles, palettes, UX guidelines per stack. `taste-skill` is 1,206 lines aimed at landing pages |
+| Visual direction for new UI | `frontend-design` | `taste-skill`, `soft-skill`, `minimalist-skill`, `brutalist-skill`, `gpt-tasteskill`, `stitch-skill`, `redesign-skill` | Official Anthropic, 1.27M installs on skills.sh (Dec 2026): forces a point of view before code. The alternates are single-look packs or older variants |
+| UI/UX systems, style search and audit | `ui-ux-pro-max` | `design` | Searchable 79 styles, 192 palettes, 74 font pairings, 119 UX rules and stack guidance. `design` overlaps but lacks the searchable data |
+| Interaction craft, motion and animation | `emil-design-eng`, `animate`, `review-animations`, `animation-performance` | `motion-foundations`, `motion-patterns`, `motion-advanced`, `motion-ui`, `frontend-design-direction` | Emil Kowalski's MIT set: 548k installs for `emil-design-eng`, 392k for `review-animations`, 161k for `animation-performance`. They separate animation decisions, construction, review and frame-budget diagnosis; the ECC motion skills are broader and overlap each other |
+| shadcn/ui component implementation | `shadcn` | `ui-styling` | Official shadcn/ui skill, 271k installs, MIT. Matches the project's Radix + Tailwind stack with enforced composition rules; `ui-styling` is a thinner third-party summary |
+| UI edge-case resilience | `break-ui` | | Feeds worst-case data (long labels, zero items, huge counts, non-Latin text) into a UI and fixes what breaks. Nothing else covers this |
 
 ## Data — layer `data`
 
 | Concern | Canonical | Alternates — kept, not installed | Why |
 |---|---|---|---|
-| PostgreSQL | `postgres-patterns` | | Both stacks run on it |
+| PostgreSQL | `supabase-postgres-best-practices` | `postgres-patterns` | Official Supabase skill, 525k installs, 32 focused rule files across queries, connections, security/RLS, schema, locking, data access and monitoring. `postgres-patterns` is a 3.8KB summary of the same material |
 | Migrations | `database-migrations` | | Covers Prisma, TypeORM and Django |
 | Redis | `redis-patterns` | | |
 
@@ -67,6 +72,9 @@ The `martin` skills themselves are in `core` too. The opt-in `afrus` collection 
 |---|---|---|---|
 | NestJS | `nestjs-patterns` | | |
 | Node and Next.js route handlers | `backend-patterns` | | |
+| Node.js service runtime and middleware | `nodejs-backend-patterns` | | Express/Fastify middleware, error handlers, pooling, auth and caching patterns from wshobson/agents (MIT) |
+| TypeScript type modeling | `typescript-advanced-types` | | Generics, conditional/mapped types, type-safe API clients and event emitters from wshobson/agents (MIT) |
+| Authentication and authorization implementation | `auth-implementation-patterns` | | JWT, refresh rotation, sessions, OAuth2, RBAC, ownership checks and password/rate-limit practices from wshobson/agents (MIT). Pairs with `security-and-hardening` |
 | Prisma | `prisma-patterns` | | |
 
 ## Python backend — layer `py-backend`

@@ -1,5 +1,5 @@
 # data — both stacks run on PostgreSQL.
 
-postgres-patterns
+supabase-postgres-best-practices
 database-migrations
 redis-patterns

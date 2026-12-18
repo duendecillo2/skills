@@ -1,115 +1,59 @@
 ---
 name: martin-work
 description: >
-  Stage 2 of the martin workflow. Implements an approved plan test-first:
-  branches off the verified base, writes the failing test before the code,
-  keeps each change at the smallest correct size, and routes to the catalog's
-  stack skills for the code it is about to write. Keeps the user in control
-  with frequent check-ins and never pushes. Works in any project, single-repo
-  or multi-repo. Use after a plan is approved, or when the user says
-  "implementa", "empeza a trabajar", "implement this", or invokes /martin-work.
+  Stage 2 of the martin workflow. Implements an approved plan test-first from
+  a compact run-state file: branches from the confirmed base, batches feature
+  work into vertical slices, keeps changes minimal, commits at green points and
+  never pushes. Use after a plan is approved, or when the user says "implementa",
+  "empeza a trabajar", "implement this", or invokes /martin-work.
 ---
 
 # martin-work
 
-Stage 2 of 5. Implement an **already approved** plan. If no plan was approved, run `martin-plan` first — this stage does not design.
+Stage 2 of 5. Implement an **already approved** plan. Start from a fresh session and read `.claude/runs/<branch>.md` (the state file) + only the files it names. If no approved plan/state exists, stop and run `martin-plan`.
 
-## 0. Load the shared references
+Helper: `../martin-references/scripts/martin-ctl.py`.
 
-- `../martin-references/skill-routing.md` — load the stack skills **before** writing, not after review
-- `../martin-references/design-principles.md` — the gate applies to every abstraction you are tempted to add mid-flight
-
-## 1. Confirm the base, then branch
-
-The base branch comes from the registry when one exists, otherwise from what recent merged PRs actually targeted:
+## 1. Confirm state, base and branch
 
 ```bash
-gh pr list --repo <slug> --state merged --limit 8 --json baseRefName -q '.[].baseRefName' | sort | uniq -c
+python3 <skill-dir>/../martin-references/scripts/martin-ctl.py context
 ```
 
-`origin/HEAD` is a stale local cache that can point at a branch thousands of commits behind where the team actually works. Do not use it. A directory name is also not always its repo name — `gh` needs the slug.
+- Match the state file's repo/base/head. If the tree is dirty, **stop and ask** — never stash or discard work.
+- Base comes from the state/registry (or repo-configured default); never substitute `origin/HEAD` or `gh`'s default.
+- Branch naming: `fix/<ref>-<slug>` or `feat/<ref>-<slug>` — no `#`, short kebab-case; same branch name across repos. No tracker? Short descriptive slug.
+- If the branch does not exist: fetch origin, update base, create it. Do not force-push or rewrite history.
 
-Check the tree is clean first. **If there are uncommitted changes, stop and ask** — never stash or discard someone's work silently.
+## 2. Load stack skills once
 
-```bash
-git -C <dir> fetch origin
-git -C <dir> checkout <base>
-git -C <dir> pull --ff-only origin <base>
-git -C <dir> checkout -b <type>/<ref>-<slug>
-```
+Run `martin-ctl.py route --files <planned files...>` (or `--root <workspace>`) and load the listed skills with `../martin-references/skill-routing.md` before editing. State which skills you loaded; if a routed skill does not help, say so in one line and skip it. Re-check security triggers before touching auth, secrets, uploads, outbound URLs, payments or personal data (`security-and-hardening`, `auth-implementation-patterns` when applicable).
 
-Branch naming: `fix/1500-blast-messages`, `feat/1507-landing-merge-tags`.
+## 3. Implement by slice, test-first
 
-- `fix/` for defects, `feat/` for features
-- the issue number with **no `#`** — `#` starts a comment in bash
-- short kebab-case description
-- when work spans repos, the **same branch name in every repo**
-- no issue tracker? Use a short descriptive slug: `fix/duplicate-invoice-emails`
+- **`fix/`:** write a test that reproduces the reported bug and **fails for the reported reason**; show the failing output; fix the root cause (route to `systematic-debugging` if unclear); run the affected suite for regressions.
+- **`feat/`:** batch by **vertical slice**, not micro-line — write the behavior tests for the slice, run red once, implement the minimum, run green, refactor only real duplication, commit. Do not start the next slice while red.
+- **`lite` tier:** a focused test or targeted check appropriate to the change; skip heavy ceremony unless the change reveals a real risk (then report/escalate).
 
-## 2. Route before you write
+Commit at each green point with the repo's convention (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `perf:`, `ci:`). Conventional commits unless the repo differs.
 
-For each task, walk the routing table against what the task touches, and load the skills it names. Writing a Nest controller without having read `nestjs-patterns`, or a migration without `database-migrations`, is the failure this table exists to prevent.
+## 4. Keep it minimal without repeating the ritual
 
-State which skills you loaded. If a signal fires but the skill would not help here, say so in one line and move on.
+Apply the design gate only when you are tempted to add structure mid-flight — a helper "while we are here", an interface for a possible second provider, a never-varied config. What exists today that this removes? No answer → write the duplicated line and note the deferral with its trigger.
 
-## 3. Implement test-first
+Do **not** reload `ponytail` at every green point. A one-line self-check after a slice is enough: can anything I added be deleted without failing a test? The full `ponytail-review` pass happens once in `martin-verify`.
 
-### Defects (`fix/`)
-
-1. Write a test that **reproduces the reported bug**. Run it. It must **fail, and fail for the reported reason** — a test that passes immediately means you have not reproduced the issue. Say so and re-read the request.
-2. Show the user the failing output before fixing anything.
-3. Fix the **root cause**, not the symptom. Route to `systematic-debugging` when the cause is not obvious — guessing at a fix and re-running is not debugging.
-4. The test passes. Run the rest of the suite for regressions.
-
-### Features (`feat/`)
-
-Per task in the approved plan: failing test -> minimal implementation -> green -> refactor with tests still green. Commit at each green point.
-
-Do not start the next task while the current one is red.
-
-## 4. Keep each change the smallest correct one
-
-The plan set the shape. While implementing, the pressure to add structure shows up anyway — a helper "while we're here", an interface because there might be a second provider, a config value that has never varied.
-
-Every one of those goes through the gate in `design-principles.md`: what does it remove that exists **today**? No answer, no abstraction. Write the duplicated line and note it.
-
-**Run the laziness gate at every green point**, before commit. This is the single most-leveraged habit of this workflow. Re-load `ponytail` for each task and ask:
-
-- *Did the task actually need this structure?* If not, delete before commit.
-- *Did I re-implement something the standard library or framework already gives?* Replace.
-- *Did I add a new dependency for one function?* Inline it instead.
-- *Is anything in the diff satisfying a diagram rather than removing a dependency?* Cut it.
-
-A lazy check that finds nothing is still worth running — over-engineering has to win three times in a row to justify itself, so the cost of catching one is high and the cost of the check itself is low. `ponytail-review` and `code-simplifier` are the diff-level passes for this same pressure, used in `martin-verify` and `martin-pr`.
-
-Conversely, when the diagnosis from stage 1 named a real problem — duplication at three call sites, a swallowed error, a leaked concrete driver — fix it as part of the task it belongs to, and say which principle it resolved.
+If the diagnosis from stage 1 named a real existing problem (duplication at three sites, swallowed error, leaked concrete driver), fix it in the task it belongs to and name the evidence.
 
 ## 5. Keep the user in control
 
-This is a collaboration, not a batch job. Throughout:
+- Explain what you are about to touch and why; report surprises (dead code, unrelated bug, wrong plan assumption) instead of silently expanding scope.
+- Approved plan authorizes the sensitive changes it explicitly lists. Any **new** sensitive change outside that scope needs explicit confirmation: database schema/migrations, API contracts, authentication/authorization, payment logic, production config, dependency changes, deletions, broad refactors.
+- If two designs are defensible, present `OPTIONS: A/B/C` with a recommendation; do not silently pick.
+- If the plan is wrong, stop and say so.
 
-- Explain what you are about to touch and why, before touching it
-- When two designs are defensible, present `OPTIONS: A/B/C` with a recommendation — do not silently pick
-- Report surprises immediately: dead code, an unrelated bug, a wrong assumption in the plan
-- Never expand scope on your own. A discovered problem gets **reported**, not opportunistically fixed
-- Never silently deviate from the approved plan. If the plan is wrong, stop and say so
+## 6. Clean handoff — do not push
 
-These need explicit confirmation before you touch them: **database schema, migrations, API contracts, authentication, authorization, payment logic, production config, dependency changes, deletions, and broad refactors.**
+Before handing off: remove temporary/debug artifacts, ensure no stray logs or `.only`, run the affected checks once, and leave a clean committed tree. Update the state file's `repos:` line with the final commit(s) (do not write `VERIFIED_AT` yet — that belongs to `martin-verify`).
 
-## 6. Commits
-
-Conventional commits:
-
-```
-<type>: <description>
-```
-
-`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`. Follow the repo's existing convention where it differs. Route to `git-workflow-and-versioning` for branching and history questions.
-
-Commit at each green point — a green commit is a place the user can return to.
-
-## 7. Hand off — do not push
-
-When the plan's tasks are green locally, **stop. Do not `git push`.**
-
-Report per repo: what changed, which skills you loaded, which design notes you acted on and which you deferred. Then hand off to `martin-verify`. Pushing is gated in `martin-pr`, after verification passes.
+Report per repo: branch, commits, files changed, skills loaded, deferrals with triggers, unresolved notes. **No push.** Hand off to a fresh session: `/martin-verify <state-file>`; pushing is gated in `martin-pr` only after verification.

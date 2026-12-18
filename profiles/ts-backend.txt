@@ -1,7 +1,10 @@
-# ts-backend — NestJS, Node/Next route handlers, Prisma.
+# ts-backend — NestJS, Node/Next route handlers, TypeScript, auth, Prisma.
 
 nestjs-patterns
 backend-patterns
+nodejs-backend-patterns
+typescript-advanced-types
+auth-implementation-patterns
 prisma-patterns
 
 agent:typescript-reviewer

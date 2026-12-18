@@ -30,13 +30,19 @@ head_() { [ "$QUIET" -eq 1 ] || echo "${bold}$1${off}"; }
 head_ "syntax"
 if bash -n install.sh 2>/dev/null; then pass "install.sh parses"; else fail "install.sh has a syntax error"; fi
 if bash -n lib/validate.sh 2>/dev/null; then pass "lib/validate.sh parses"; else fail "lib/validate.sh has a syntax error"; fi
+if bash -n examples/multi-repo-registry/verify.sh 2>/dev/null; then pass "verify.sh template parses"; else fail "verify.sh template has a syntax error"; fi
 if command -v python3 >/dev/null 2>&1; then
   if python3 -m py_compile lib/to-opencode-agent.py 2>/dev/null; then
     pass "lib/to-opencode-agent.py compiles"
   else
     fail "lib/to-opencode-agent.py does not compile"
   fi
-  rm -rf lib/__pycache__
+  if python3 -m py_compile skills/martin/martin-references/scripts/martin-ctl.py 2>/dev/null; then
+    pass "martin-ctl.py compiles"
+  else
+    fail "martin-ctl.py does not compile"
+  fi
+  rm -rf lib/__pycache__ skills/martin/martin-references/scripts/__pycache__
 else
   skip "python3 not installed - converter not checked"
 fi
@@ -55,6 +61,25 @@ while IFS= read -r f; do
   grep -q '^description:' <<<"$fm" || { fail "no description: $f"; bad_fm=1; }
 done < <(find skills -name SKILL.md; find agents -name '*.md' 2>/dev/null)
 [ "$bad_fm" -eq 0 ] && pass "every SKILL.md and agent declares name + description"
+
+# --- OpenCode slash commands --------------------------------------------------
+# OpenCode does not expose skills as slash commands on its own; commands/<coll>/
+# <skill>.md becomes ~/.config/opencode/commands/<skill>.md. A command pointing
+# at a skill that does not exist is a slash command that silently does nothing.
+head_ "commands"
+bad_cmd=0
+for f in commands/*/*.md; do
+  [ -f "$f" ] || continue
+  if ! head -1 "$f" | grep -q '^---$'; then
+    fail "command has no frontmatter: $f"; bad_cmd=1; continue
+  fi
+  fm="$(awk 'NR>1 && /^---$/{exit} NR>1' "$f")"
+  grep -q '^description:' <<<"$fm" || { fail "command has no description: $f"; bad_cmd=1; }
+  name="$(basename "$f" .md)"
+  [ -n "$(find skills -mindepth 2 -maxdepth 3 -type d -name "$name" -exec test -f '{}/SKILL.md' ';' -print -quit)" ] \
+    || { fail "command $f names a skill that does not exist: $name"; bad_cmd=1; }
+done
+[ "$bad_cmd" -eq 0 ] && pass "every OpenCode command points at an existing skill and declares description"
 
 # --- flat-namespace collisions -----------------------------------------------
 # Every tool installs skills flat, by folder name. Two collections shipping one

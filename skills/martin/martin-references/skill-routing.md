@@ -1,105 +1,70 @@
-# Skill routing table
+# Skill routing — compact index
 
-Shared by `martin-plan`, `martin-work`, `martin-verify` and `martin-pr`.
+Shared by `martin-plan`, `martin-work` and `martin-verify`. Load a listed skill **before** writing the code, not after review flags it. If a routed skill is not installed, say so in one line and continue — never invent what it would have said.
 
-A checklist written in prose gets *partially* executed — the model runs what it remembers and quietly skips the rest. A table does not have that failure mode. **A routing hit is an instruction, not a suggestion: load the skill before writing the code, not after review flags it.**
+## Deterministic path routing
 
-Every name below was verified present in this repo, and is the canonical pick for its concern — `profiles/CANON.md` records what each was chosen over, and `lib/validate.sh` fails the build if this table ever names an alternate. If one is genuinely not installed in the current environment, say so in one line and continue — do not silently substitute your own recollection of what that skill would have said.
+For a diff, run the helper (relative to the installed skill directory: `../martin-references/scripts/martin-ctl.py route`; fall back to `python3` if not executable):
 
-## How to read this
+```bash
+python3 ../martin-references/scripts/martin-ctl.py route --root <workspace>
+```
 
-- **Signal** — what you observe in the issue, the plan, or the diff.
-- **Load** — the skill to read before acting. Multiple entries means read them in order.
-- **Stage** — where it earns its keep: P = plan, W = work, V = verify, R = pr.
+It maps changed files and diff signals to skills and reviewers using glob rules — load those skills. In `martin-plan`, pass the intended files with `--files <path ...>`. It does not replace judgment; if a path is unknown, use the compact signals below.
 
-## Always, regardless of stack
+| Signal | Load |
+|---|---|
+| Vague ask without a written spec | `spec-driven-development` |
+| Spec needs breaking into tasks | `planning-and-task-breakdown` |
+| Behavior change or bug fix | `test-driven-development` |
+| Work spans several files or slices | `incremental-implementation` |
+| Before planning structure, or adding an abstraction | `ponytail` (semantic gate; not a per-green-point ritual) |
+| Before claiming completion | `verification-before-completion` |
+| Diff-level simplification review | `ponytail-review` (in `martin-verify` only) |
+| Review feedback received | `receiving-code-review` |
+| Branching, commits, releases | `git-workflow-and-versioning` |
+| Decision shapes architecture/data/contract | `architecture-decision-records` |
+| Unfamiliar repo or unclear module boundary | `codebase-onboarding`, `codebase-design` |
+| No evident house style | `coding-standards` |
+| A test fails and root cause is unclear | `systematic-debugging` |
+| Performance requirement or measured regression | `performance-optimization` |
+| UI visual direction / design system / UX rules | `frontend-design`, `ui-ux-pro-max` |
+| shadcn/ui components or Tailwind tokens | `shadcn` |
+| Interaction polish, motion or animation | `emil-design-eng`, `animate` |
+| Reviewing animation or frame drops | `review-animations`, `animation-performance` |
+| Stress-testing UI with worst-case data | `break-ui` |
+| Accessibility of user-facing change | `frontend-a11y` |
+| React/Next behaviors and performance | `react-patterns`, `nextjs-turbopack`, `react-performance`, `react-testing` |
+| NestJS / Node backend modules and runtime | `nestjs-patterns`, `backend-patterns`, `nodejs-backend-patterns`, `typescript-advanced-types` |
+| Django / Flask / Python service | `django-patterns`, `django-tdd`, `django-security`, `django-celery`, `flask`, `python-patterns`, `python-testing` |
+| REST contract or API payload change | `api-design`, `contract-first` |
+| SQL, schema, indexes, RLS, query plans, locks | `supabase-postgres-best-practices` |
+| Prisma schema or client calls | `prisma-patterns` |
+| Any migration | `database-migrations` |
+| Caching, rate limiting, locks, pub/sub | `redis-patterns` |
+| Errors, retries, failure surfaces | `error-handling` |
+| Containers or compose topology | `docker-patterns` |
+| Deploy, rollout, rollback, observability | `ci-cd-and-automation`, `shipping-and-launch`, `observability-and-instrumentation`, `production-audit` |
+| Browser flows or runtime evidence | `e2e-testing`, `browser-testing-with-devtools` |
 
-| Signal | Load | Stage |
-|---|---|---|
-| Starting from a vague ask, no written spec | `spec-driven-development` | P |
-| A spec exists, needs breaking into tasks | `planning-and-task-breakdown` | P |
-| The plan proposes any structure at all — a class, an interface, a layer, a flag, a config key | `ponytail` | P, every W green point |
-| Work spans more than one file | `incremental-implementation` | W |
-| Any behavior change at all | `test-driven-development` | W |
-| About to claim something works | `verification-before-completion` | V |
-| Before opening the PR | `ponytail-review` (one-line-per-finding pass over the diff), `code-review-and-quality` | R |
-| Review feedback came back | `receiving-code-review` | R |
-| Branching, commit messages, release/versioning | `git-workflow-and-versioning` | W, R |
-| The diff grew layers | `ponytail-review`, `karpathy-guidelines` | V, R |
-| A decision shapes the codebase | `architecture-decision-records` | P |
-| Unfamiliar repo | `codebase-onboarding`, `codebase-design` | P |
-| No house style is evident | `coding-standards` | W |
-
-## By what the change touches
-
-| Signal | Load | Stage |
-|---|---|---|
-| `.tsx` / `.jsx`, React components, hooks | `react-patterns` | W |
-| Next.js app router, bundling, dev-server speed | `nextjs-turbopack` | W |
-| React render cost, bundle size, waterfalls | `react-performance` | W, V |
-| NestJS module / controller / provider / DTO | `nestjs-patterns`, `backend-patterns` | W |
-| Django models, views, DRF serializers, settings | `django-patterns` | W |
-| Django tests — pytest-django, factories | `django-tdd` | W, V |
-| Django settings, auth, CSRF, deploy config | `django-security` | W |
-| Background jobs, Celery tasks, beat schedules | `django-celery` | W |
-| Flask app factory, blueprints, extensions | `flask` | W |
-| Any other Python, including Flask tests | `python-patterns`, `python-testing` | W |
-| A REST surface is added or changed | `api-design` | P, W |
-| Frontend and backend must agree on a payload | `contract-first` | P |
-| SQL, schema, indexes, query plans | `postgres-patterns` | W |
-| Prisma schema or client calls | `prisma-patterns` | W |
-| Any migration | `database-migrations` | P, W, V |
-| Caching, rate limiting, locks, pub/sub | `redis-patterns` | W |
-| Error paths, retries, failure surfaces | `error-handling` | W |
-| Accessibility of a user-facing change | `frontend-a11y` | W, V |
-| Visual/UX quality of a new surface | `ui-ux-pro-max` | W |
-| Containers, compose, local service topology | `docker-patterns` | W |
-| Pipelines, deploy, rollout, rollback | `ci-cd-and-automation`, `shipping-and-launch` | R |
-| Logging, metrics, tracing, alerting | `observability-and-instrumentation` | W, V |
-| Where a module boundary or a seam should go | `codebase-design` | P |
-| Building an MCP server | `mcp-server-patterns` | W |
-| Docs or ADRs as a deliverable | `doc-coauthoring` | R |
-
-**Other stacks** — this table is not Next/Nest-only. Go: `golang-patterns`, `golang-testing`. FastAPI: `fastapi-patterns`. Rust: `rust-patterns`, `rust-testing`. Java: `springboot-patterns`, `java-coding-standards`. Vue: `vue-patterns`. Laravel: `laravel-patterns`. Kotlin: `kotlin-patterns`. Swift: `swiftui-patterns`.
-
-## Testing and verification
-
-| Signal | Load | Stage |
-|---|---|---|
-| Component/unit tests for React | `react-testing` | W, V |
-| Browser-level user flow | `e2e-testing` | V |
-| Needs real runtime evidence — DOM, console, network | `browser-testing-with-devtools` | V |
-| A test fails and the cause is not obvious | `systematic-debugging` | W, V |
-| Performance requirement or suspected regression | `performance-optimization` | V |
+Other stacks: Go `golang-patterns` / `golang-testing`; FastAPI `fastapi-patterns`; Rust `rust-patterns` / `rust-testing`; Java `springboot-patterns` / `java-coding-standards`; Vue `vue-patterns`; Laravel `laravel-patterns`; Kotlin `kotlin-patterns`; Swift `swiftui-patterns`.
 
 ## Security — non-negotiable triggers
 
-Load `security-and-hardening` — plus `django-security` in a Django project — whenever the change touches any of: authentication, authorization, session handling, user-supplied input reaching a query or a filesystem path, secrets or tokens, file upload, outbound requests to a URL the user controls, payment logic, or personal data.
+Load `security-and-hardening`, plus `auth-implementation-patterns` when authentication, sessions or tokens are touched, and `django-security` in Django, whenever the diff touches: authentication, authorization, session handling, user input reaching a query/path, secrets or tokens, file upload, user-controlled outbound URLs, payment logic or personal data. Also load `production-audit` for pre-launch/post-merge readiness checks. This is not a judgment call.
 
-This one is not a judgment call. If the diff touches the list, the skills get read.
+## Reviewers
 
-## Agents — `martin-pr`
+Review agents are conditional on **tier** and **triggers**, not a fixed fleet:
 
-Subagents run the review in parallel over the diff. **They install only for Claude Code and OpenCode** (Codex and Copilot use incompatible agent formats). Where they are unavailable, fall back to the skills in the last column and say which path you took.
+- `lite`: none unless a new risk trigger appears; if it does, report it and escalate.
+- `standard`: one independent `code-reviewer` + just the specialists the diff triggers from the routing output (`security-reviewer`, `database-reviewer`, `<lang>-reviewer`, `pr-test-analyzer` only for new branching logic or ≥40 production lines, `silent-failure-hunter` for new swallowed failures).
+- `high-risk`: `code-reviewer`, `security-reviewer`, the relevant language/framework/database reviewers, and `pr-test-analyzer`.
 
-| Trigger in the diff | Agent | Fallback skill |
-|---|---|---|
-| Every change | `code-reviewer` | `code-review-and-quality` |
-| `.ts` / `.js` | `typescript-reviewer` | `coding-standards` |
-| React components | `react-reviewer` | `react-patterns` |
-| `.vue` | `vue-reviewer` | `vue-patterns` |
-| Django | `django-reviewer` | `django-patterns` |
-| Python / Go / Rust / Java / PHP | `python-reviewer`, `go-reviewer`, `rust-reviewer`, `java-reviewer`, `php-reviewer` | the matching `*-patterns` skill |
-| SQL, schema, migrations | `database-reviewer` | `postgres-patterns`, `database-migrations` |
-| The security trigger list above | `security-reviewer` | `security-and-hardening` |
-| New or changed behavior | `pr-test-analyzer` | `test-driven-development` |
-| `catch` blocks, optional chaining over failures | `silent-failure-hunter` | `error-handling` |
-| New public types or interfaces | `type-design-analyzer` | `api-design` |
-| Hot path or measured regression | `performance-optimizer` | `performance-optimization` |
-| The diff grew layers | `code-simplifier` | `ponytail-review` |
+Agents install only for Claude Code and OpenCode. Codex/Copilot use the fallback skills: `code-review-and-quality`, `security-and-hardening`, `supabase-postgres-best-practices` + `database-migrations`, `<lang>-patterns` (`python-patterns`, `react-patterns`, `vue-patterns`, `django-patterns`, `golang-patterns`, `rust-patterns`, `java-coding-standards`), `test-driven-development`, `error-handling`, `api-design`, `performance-optimization`, `ponytail-review`. Say which path you took. Other useful agents: `code-explorer`, `build-error-resolver`, `refactor-cleaner`, `e2e-runner`, `architect`.
 
-Others worth knowing, outside the review set: `architect` and `planner` (design exploration in stage 1), `code-explorer` (locating behavior in an unfamiliar repo), `build-error-resolver` (a red build with an opaque error), `e2e-runner` (driving the browser suite), `refactor-cleaner` (dead code after a change lands).
+Pass reviewers only the plan/acceptance criteria, the `git diff -U5` and touched tests — never the previous conversation. Findings must be `SEVERITY | FILE:LINE | PROBLEM | WHY | FIX`.
 
-## When a signal fires but the skill would not help
+## When a signal fires but the skill will not help
 
-Say so and move on. A routing table that gets followed ritually into irrelevant advice is worse than one that gets followed with judgment — but the judgment has to be **stated**, not silent. One line is enough: "skipped `redis-patterns`; the cache here is a request-scoped map, not Redis."
+State it in one line and move on: "skipped `redis-patterns`; the cache here is a request-scoped map, not Redis." A routing table followed ritually is worse than one used with judgment that is stated.

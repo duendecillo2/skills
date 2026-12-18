@@ -1,111 +1,83 @@
 ---
 name: martin-pr
 description: >
-  Stage 4 of the martin workflow. Re-runs the gates from scratch, dispatches the
-  review agents that match the diff (falling back to review skills where agents
-  are unavailable), then asks permission before pushing and asks again before
-  opening the PR. Writes a structured PR body with the real test evidence. Works
-  in any project, single-repo or multi-repo. Use when the user says "hace el PR",
-  "abri el pull request", "open the PR", or invokes /martin-pr. Never pushes or
-  opens a PR without explicit approval.
+  Stage 4 of the martin workflow. Publishes only the state certified by
+  martin-verify: validates clean tree, exact verified commits and base-branch
+  drift, then asks permission before pushing and again before opening the PR.
+  Never re-runs gates or reviewers. Use when the user says "hace el PR",
+  "abri el pull request", "open the PR", or invokes /martin-pr.
 ---
 
 # martin-pr
 
-Stage 4 of 5. Two hard gates: **before push** and **before opening the PR**. Neither is optional.
+Stage 4 of 5. This stage **only validates the handoff, pushes and opens the PR**. Two hard gates: before push and before opening the PR. Neither is optional.
 
-## 0. Load the shared reference
+Helper: `../martin-references/scripts/martin-ctl.py`. Read only the run-state file from stage 3 — not the prior conversation.
 
-`../martin-references/skill-routing.md` — the agent table decides who reviews this diff.
+## 1. Validate the certified state (no gates, no reviewers)
 
-## 1. Re-verify from scratch
+Run the deterministic pre-PR check with the state file path:
 
-Work drifts. Stage 3's output is not evidence about the code as it stands now.
+```bash
+python3 <skill-dir>/../martin-references/scripts/martin-ctl.py pre-pr --state <state-file>
+```
 
-Run the gates again, with the same commands `martin-verify` established. A red gate blocks the PR. No exceptions.
+It verifies, per repo: clean working tree, `HEAD` matches the `VERIFIED_AT <repo>=<sha>` line in the state file, `git fetch` succeeds, and the base branch (`origin/<base>`) has not advanced over touched files. It reports `base_drift=none|disjoint|overlap|...`.
 
-## 2. Review the diff
+- `pre_pr=BLOCKED` (dirty tree, missing/mismatched `VERIFIED_AT`, fetch failure, `overlap` drift, unrelated history, missing base ref): **stop and send the change back to `martin-verify`** (or resolve the user's dirty tree first). Do not run gates or reviews here, and do not push.
+- `base_drift=disjoint`: base advanced only in files this change does not touch — note it in the PR and continue. `overlap`: rebase onto the base and return to `martin-verify` (new SHA needs certification).
+- No verification report? Stop — `martin-verify` must run first.
 
-Dispatch in parallel, driven by the agent table in the routing reference. Always `code-reviewer`; then the language, framework, database and security reviewers the diff actually triggers; plus `pr-test-analyzer` for new behavior.
+Base branch comes from the registry/state; if it was derived from an ambiguous source, confirm with the user before pushing. Never rely on `gh`'s default (`origin/HEAD`).
 
-**Agents install only for Claude Code and OpenCode.** Codex and Copilot use incompatible agent formats, so there the fallback skills in that table do the job instead. Either way, **say which path you took** — a review stage that silently did nothing is the worst outcome available here.
+## 2. GATE — ask before pushing
 
-Then apply the design lens yourself, from `../martin-references/design-principles.md`:
-
-- Did anything speculative get built? Check the diff against the *Reject on sight* list.
-- Did a deferred pattern get built anyway? That is a plan deviation, and it gets reported.
-- Did the change resolve the problem stage 1 diagnosed, or route around it?
-
-Fix **CRITICAL** and **HIGH** before opening. Report **MEDIUM** and **LOW** in the PR's *Findings* section rather than silently dropping them.
-
-## 3. Tidy up
-
-- Archive the plan/OpenSpec change if the project has an archive convention, following existing entries
-- Route to `refactor-cleaner` if the change left dead code behind
-- Confirm no debugging leftovers: stray logs, `.only` on a test, commented-out code, a hardcoded credential
-
-## 4. GATE — ask before pushing
-
-Show the user, per repo:
-
-- branch name
-- base branch, **quoting where it came from** (registry, or recent merged PRs)
-- commit list
-- diffstat
-
-**Ask permission to push. Wait for an explicit yes.**
+Show the user per repo: branch name, base branch and source, commit list, diffstat, and the `pre_pr=ok` result. **Ask permission to push. Wait for an explicit yes.**
 
 ```bash
 git -C <dir> push -u origin <branch>
 ```
 
-## 5. GATE — ask before opening the PR
+## 3. GATE — ask before opening the PR
 
-Draft the full PR body and show it first. Open only after approval.
+Draft the full PR body from the state's verification evidence and show it first. Open only after explicit approval.
 
 ```bash
-gh pr create --repo <slug> --base <verified-base> --title "<title>" --body "<body>"
+gh pr create --repo <slug> --base <base> --title "<title>" --body "<body>"
 ```
 
-The base comes from the registry or from what merged PRs actually target — **never from `gh`'s default**, which follows `origin/HEAD` and silently targets a dead branch in a meaningful fraction of repos.
+Never use `gh`'s default base. Cross-link sibling PRs in multi-repo changes after all URLs exist ("Backend counterpart: <url>").
 
-## 6. PR body
+## 4. PR body (keep compact; use verified evidence only)
 
 ```markdown
 ## What was done?
 <per repo, what changed and where>
 
 ## Why?
-<the problem, linked to the request>
-
-Closes #<N>
+<problem, linked request> — Closes #<N>
 
 ## Design notes
-<principles applied, with evidence — and patterns deferred, with their triggers>
+<only real principles applied/deferred with triggers>
 
 ## Tested Locally
-<API: the actual curl commands and observed status codes>
-<UI: the flow driven and the screenshots captured>
+<commands + observed statuses/flows; secrets redacted; link screenshots if UI>
 
 ## Findings
-<related bugs, dead code, wrong assumptions, MEDIUM/LOW review notes>
+<MEDIUM/LOW + related bugs; or "none">
 
 ## Open questions
-<decisions the reviewer should weigh in on; "none" if genuinely none>
+<or "none">
 ```
 
-Add screenshots for frontend changes. Add a **Risks / rollback** section for anything hard to reverse — migrations, data backfills, config changes, anything touching auth or payments.
+Add screenshots for frontend changes and a **Risks / rollback** section for anything hard to reverse (migrations, backfills, config, auth/payments). Follow the repo's PR template where it exists.
 
-Follow the project's own PR template where it has one; these headings are the fallback, not a mandate.
+## 5. Never auto-create a PR
 
-## 7. Cross-link related PRs
+Opening a PR is a separate explicit instruction. If the user only approved pushing, stop after the push and say the branch is ready. If the user chose a `lite` change that only needed a push, do not invent a PR.
 
-When work spans repos, each PR body links its siblings ("Backend counterpart: <url>"). Open them all, then edit in the cross-links once every URL exists.
+## 6. Hand off
 
-## 8. Never auto-create a PR
+After merge, `martin-close` handles the lifecycle record. The PR body's design notes are its input only if recording is warranted; the *Tested Locally* section is evidence, not a log dump.
 
-Opening a PR is always a separate, explicit instruction. **Finishing a push is not permission to open a PR.** If the user only asked you to push, stop after pushing and say the branch is ready.
-
-## 9. Hand off
-
-Once the PR is merged, `martin-close` records the decisions and the deferred triggers, confirms the change works where it shipped, and clears the paper trail. The *Design notes* section of this PR body is its input — without that stage it is the last place that reasoning exists.
+Report back: branch, commit(s), PR URL (if opened), base drift note, and `close` applicability.

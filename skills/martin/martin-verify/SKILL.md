@@ -1,109 +1,118 @@
 ---
 name: martin-verify
 description: >
-  Stage 3 of the martin workflow. Proves a change works: discovers and runs the
-  project's real build/test/lint gates, exercises the change against the running
-  service or UI, reports coverage on new code, and hands the user a numbered
-  manual checklist. Never reports a gate as passing unless it actually ran.
-  Works in any project, with or without a verify script. Use after implementing
-  a change, or when the user says "verifica", "corre los tests", "verify this",
-  or invokes /martin-verify.
+  Stage 3 of the martin workflow. Proves an approved change works with the
+  minimum evidence its risk tier requires: runs the project's real gates with
+  compact logs, exercises only affected runtime/UI behavior, checks diff
+  coverage, runs one diff-level laziness review and conditional reviewers, and
+  certifies an exact commit. Never reports a gate as passing unless it ran.
+  Use after implementing a change, or when the user says "verifica", "corre los
+  tests", "verify this", or invokes /martin-verify.
 ---
 
 # martin-verify
 
-Stage 3 of 5. Prove the change works. **Never report a gate as passing unless it actually ran, in this session, after the last edit.**
+Stage 3 of 5. This is the **single owner** of build/test/lint, coverage, diff-level `ponytail-review` and reviewers; `martin-pr` only publishes the certified state and re-runs none of it. **Never report a gate as passing unless it actually ran in this session after the last edit.**
 
-## 0. Load the shared reference
+Helper: `../martin-references/scripts/martin-ctl.py`. Start from the run-state file (`.claude/runs/<branch>.md`); read only that file, the diff and files needed for failures — not the whole prior conversation.
 
-`../martin-references/skill-routing.md` — the testing and security rows decide what evidence this stage owes.
-
-## 1. Find the real gates
-
-In order of authority:
-
-1. `./.claude/verify.sh` or an equivalent driver the project already has — use it, do not substitute your own commands
-2. `.claude/repos.json`, when present, records the gate commands per repo
-3. Otherwise discover them: `package.json` scripts, `Makefile`, `CONTRIBUTING.md`, and the CI workflow — **CI is the authority**, because it is what actually gates a merge
-
-State where the commands came from. Never invent `npm test` as a default.
-
-### Traps worth knowing before you run anything
-
-- **A `lint` script with `--fix` baked in mutates the working tree.** A gate must not rewrite the code it is judging — call the linter bare.
-- **A bare `vitest` / `jest --watch` script is watch mode** and hangs forever in a non-tty. Use the explicit run form (`vitest run`).
-- **No linter installed** is a permanent, deliberate SKIP. Record it. A `tsc` / `vue-tsc` build step usually already covers typecheck.
-- **No test script** means build/typecheck is the only automated gate. Say so plainly.
-- **Nothing automated at all** (config/infra repos) means the change must be verified by hand — and "nothing ran" is never reported as "everything passed".
-
-Run build -> test -> lint, fail fast. A red gate blocks stage 4. Fix and re-run; route to `build-error-resolver` when a build error is opaque.
-
-## 2. Exercise the change for real
-
-A passing unit test is not evidence that the endpoint or the screen works.
-
-**Backend change** — start the service and call the actual endpoint. Cover the happy path, the failure path from the request, and validation/auth rejection. Save the calls as pasteable `curl` snippets; they go verbatim into the PR's *Tested Locally* section. Record the status codes and bodies you actually observed. **Never fabricate output.**
-
-**Frontend change** — run the app and drive the real flow. Route to `e2e-testing` for Playwright structure, and to `browser-testing-with-devtools` when you need runtime evidence: console errors, network payloads, computed styles. Capture a screenshot of the fixed state for the PR.
-
-Test credentials come from the project `.env` as `$TEST_USER` / `$TEST_PASS`:
+## 0. Establish the exact state
 
 ```bash
-set -a; . ./.env; set +a
+python3 <skill-dir>/../martin-references/scripts/martin-ctl.py context
 ```
 
-If those are unset, **stop and ask**. Never hardcode a working login into a skill, a test, or a commit — these files get published.
+- Confirm the working tree is committed and clean (`git status --porcelain` empty); if not, stop and ask the user to commit. Record `branch` and `head` per repo.
+- Use the tier from the state file (`lite` / `standard` / `high-risk`) to choose the depth below.
 
-## 3. Localisation, when the change touches user-facing strings
+## 1. Gates — authoritative, compact, fail-fast
 
-Locales are rarely equally complete — a mature app can have its primary locale at thousands of keys and a secondary at a fifth of that, deliberately falling back. **A global "all locales must match" gate therefore fails on day one. Do not add one.**
+Authority: **CI defines the required merge gates → `.claude/verify.sh` or `.claude/repos.json` orchestrates the same commands → package scripts/Makefile supply concrete commands.** If `verify.sh` differs from CI, say so; never report green against weaker local gates. Never run the same command twice because it appears in two places.
 
-What works is scoped, per-feature completeness tests that run under the normal test command, each asserting only the namespace its feature owns. When your change adds or renames strings: add the keys to the locales you own, extend or add the scoped test, and confirm no hardcoded user-facing strings remain in the files you touched.
+Run gates in order `build → test → lint` (plus `typecheck` when not covered), stopping at the first red. Capture verbose output to a log and surface only the result and failure tail:
 
-## 4. Coverage
-
-Where the project has a coverage command, run it and report the delta **for the files you touched**. Whole-repo percentage is noise.
-
-If new code is under-covered, say so plainly rather than quietly moving on. Route to `pr-test-analyzer` (agent) or `test-driven-development` to decide whether the gap is behavioural or cosmetic.
-
-## 5. Re-check the diagnosis
-
-Stage 1 named specific problems and deferred specific patterns. Confirm the change actually resolved what it claimed to, and that no deferred pattern got built anyway during implementation.
-
-Then run `ponytail-review` against the full diff (one-line-per-finding pass) **before** the deeper review agents. The order matters: over-engineering findings are easier to spot when read as a flat list, and they tend to color how the rest of the review reads. Expected output shape:
-
+```bash
+set -o pipefail
+cmd 2>&1 | tee /tmp/martin-verify-<repo>-<sha>.log | tail -n 15
 ```
+
+Use the bundled `verify.sh` template where present (it prints PASS/FAIL/SKIP + log path and checks for tree mutation). Traps to prevent before running:
+
+- `lint` with `--fix`, tests with `-u`/update snapshots, or codegen/build scripts can mutate tracked files. Run the bare command; **check `git status --porcelain` after every gate run** — if it changed, record `TREE MUTATED`, restore only the tool's generated changes if safe, and treat it as a failure.
+- Bare `vitest`/`jest --watch` is watch mode; use `vitest run` / `jest --ci`.
+- Missing linter is a deliberate visible `SKIP` (build/typecheck may cover type errors); no test script means build/typecheck is the only automated gate; no automated gates means **nothing ran**, never "everything passed".
+- `lite` tier: run the project's mandatory CI-equivalent checks that cover the touched area; skip heavyweight extra suites unless risk appears. `standard`/`high-risk`: run the project's full required gates.
+
+## 2. Runtime evidence — only what the change affects
+
+Do not start a server, browser or database for every change. Match the surface:
+
+| Change | Evidence |
+|---|---|
+| Internal function/service logic | Unit/component tests + typecheck/build; no server/browser required |
+| HTTP endpoint/REST behavior | Integration test or real request against local/test service: happy path, validation/auth rejection, observed status/body |
+| Auth/session/token | Happy path, invalid/expired/rejected credentials, permission/ownership check |
+| UI logic/interaction | Browser flow for the affected path (Playwright/e2e) + relevant screenshot `standard`/`high-risk` |
+| Visual/UX change | Screenshot of fixed state; `break-ui` for worst-case data when UI is new/changed |
+| Migration/data | Apply on disposable/local test DB, compatibility and rollback plan (high-risk mandatory) |
+| Config/docs | Validation/build or link/format check appropriate to the change |
+
+- Test credentials come from project `.env` as `$TEST_USER` / `$TEST_PASS`; if unset and needed, stop and ask. Never hardcode working credentials.
+- **Secret hygiene:** before saving any `curl`/HTTP evidence, redact `Authorization`, `Cookie`, `Set-Cookie`, API keys and tokens (`Bearer <redacted>`). Never paste raw session tokens into the state file or PR body. Verify the service points at local/test DB/config, not staging/prod.
+- Save compact, reproducible snippets (command + relevant status/body fields); never fabricate output. Full logs stay in `/tmp`, not in context.
+- If runtime behavior is not covered (e.g. real reverse proxy), list it under `NOT VERIFIED`.
+
+## 3. Coverage and localisation — scoped, not blanket
+
+- Run coverage only when the project has a command and tier is `standard`/`high-risk` (or the plan asks). Report **diff-level coverage on changed lines** when possible (e.g. `diff-cover`), otherwise changed-file delta — never whole-repo percentage as evidence. If under-covered, state it; do not hide it.
+- i18n only when user-facing strings change: scoped per-feature namespace completeness; **never add a global all-locales-match gate**. No hardcoded user-facing strings in touched files.
+
+## 4. One laziness review + conditional reviewers
+
+Re-check stage-1 diagnosis: did the change solve the named problem and avoid building deferred patterns?
+
+Run `ponytail-review` once over the full diff. Expected compact shape:
+
+```text
 LAZINESS GATE
-  cut: src/auth/wrap.ts          # re-implements httpOnly cookie check
-  cut: src/config/extras.yaml    # keys with no consumer
+  cut: src/auth/wrap.ts   # reimplements existing cookie check
   uncut: 0
-  deferred from stage 1: 0
 ```
 
-Anything in `cut` either gets deleted before stage 4 or moves to **Findings** in the PR with a justification, the same way MEDIUM/LOW review notes do. `ponytail-review` is the diff-level pass; `ponytail` (no `-review`) is the per-task gate that already fired in `martin-work`. Both belong in the loop.
+Cut anything that does not earn its keep now (re-run affected gates/runtime). Then:
 
-The `code-simplifier` agent applies the same pressure to a PR-sized change.
+1. `python3 martin-ctl.py route` for file/risk triggers.
+2. **Reviewer dispatch by tier and trigger:**
+   - `lite`: no reviewers unless a new security/data/contract risk appears — report it and escalate tier.
+   - `standard`: one independent `code-reviewer` over `git diff <base>...HEAD -U5` + plan/acceptance; add only triggered specialists (`security-reviewer`, `database-reviewer`, language/framework reviewer, `pr-test-analyzer` for new branching logic or ≥40 production lines).
+   - `high-risk`: `code-reviewer`, `security-reviewer`, relevant language/framework/database reviewers and `pr-test-analyzer` mandatory.
+3. Agents exist only in Claude Code and OpenCode; elsewhere use fallback skills from `../martin-references/skill-routing.md` and say which path you took. Pass reviewers **only the plan/acceptance + `diff -U5` + touched tests**, never conversation history. Require terse findings: `SEVERITY | FILE:LINE | PROBLEM | WHY | FIX`.
+4. Apply the design lens yourself from `../martin-references/design-principles.md` (speculative structures, plan deviations, unresolved diagnosis).
 
-## 6. Hand the user a manual checklist
+**Fix loop (bounded):** fix `CRITICAL`/`HIGH` here, commit the fix, re-run the affected gates **and the affected runtime test** (curl/Playwright) for the changed behavior, then update the certified SHA. Keep `MEDIUM`/`LOW` in `FINDINGS`. If the same failure repeats twice or a design flaw appears, stop and escalate to `martin-plan`/the user — no infinite patch loop.
 
-Automation is not a substitute for the user's own eyes. Always end with an explicit, numbered checklist — the exact URL, the login, the steps, the expected result:
+This is the last stage that may edit code. After the final edit and re-check, the certified state must be committed and clean; any later change invalidates the report and sends the change back here.
+
+## 5. Manual test — only when it adds real signal
+
+- `MANUAL REQUIRED`: subjective UX/product decisions, third-party/2FA/real-payment steps, or behavior that cannot be responsibly automated. Present a numbered checklist (URL, login, steps, expected result) and wait for the user's confirmation before stage 4.
+- `MANUAL OPTIONAL`: automated evidence covers the behavior; offer a short checklist but do not block.
+- `MANUAL NOT APPLICABLE`: internal fix fully covered by tests (common for `lite`).
+
+## 6. Record the verdict
+
+Append/replace the state file's verification section (compact, machine-readable lines; `martin-pr` parses `VERIFIED_AT`). Example:
 
 ```text
-MANUAL TEST — please run this yourself:
-  1. Open http://localhost:<port>/<path>
-  2. Log in as $TEST_USER
-  3. <specific action from the request>
-  Expected: <specific observable result>
+VERIFIED_AT api=def5678
+VERIFY tier=standard gates=build:PASS,test:PASS,lint:SKIP(no-script) runtime=POST/login:401,429 coverage:diff-ok
+REVIEWED code-reviewer:clean security-reviewer:skipped(no-trigger)
+FINDINGS LOW: extract constant if reused
+MANUAL NOT_APPLICABLE
+NOT_VERIFIED real reverse proxy X-Forwarded-For behavior
 ```
 
-Wait for their confirmation before stage 4. **A change is not verified until the user has seen it work.**
-
-## 7. Report honestly
-
-```text
-VERIFIED:     <gate, command, result — one line each>
-NOT VERIFIED: <what was not covered, and why>
-SKIPPED:      <gates that genuinely do not exist here>
-```
-
-Honesty here is the entire point of the stage. A gate you did not run is `NOT VERIFIED`, not a silent omission.
+Rules:
+- `VERIFIED_AT <repo>=<short-sha>` only for the final clean commit actually checked; a missing/failed gate means no `VERIFIED_AT` and stop.
+- `SKIPPED` gates are visible; a gate that did not run is `NOT VERIFIED`, not silent.
+- Report the same compact block to the user and hand off to a fresh session: `/martin-pr <state-file>`.

@@ -3,7 +3,7 @@
 
   "_schema": {
     "slug": "GitHub owner/repo. The directory name is NOT always the repo name - gh needs the slug.",
-    "base": "branch to fork from and target PRs at. Verify with: gh pr list --state merged --json baseRefName",
+    "base": "branch to fork from and target PRs at. Prefer repo config/default; if ambiguous ask. Recent merged PRs are only corroboration.",
     "stack": "free-form tag: next | nest | react | go | ...",
     "install": "install command, respecting whichever package manager the repo enforces",
     "verify": "ordered gate commands. null means the gate genuinely does not exist here - the driver reports it as SKIP rather than pretending it passed",

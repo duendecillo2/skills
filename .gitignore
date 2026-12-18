@@ -23,3 +23,6 @@ __pycache__/
 
 # Local conversation log - not for the repo.
 conversaction.md
+
+# Ephemeral martin run state.
+.claude/runs/

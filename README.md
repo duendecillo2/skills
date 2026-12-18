@@ -15,13 +15,16 @@ All four read the same format — a directory containing a `SKILL.md` — so one
 | `karpathy` | 1 | — | [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) | MIT (README only) |
 | `mattpocock` | 29 | — | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT |
 | `uiux-pro-max` | 6 | — | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | MIT |
+| `supabase` | 1 | — | [supabase/agent-skills](https://github.com/supabase/agent-skills) | MIT |
+| `shadcn` | 1 | — | [shadcn-ui/ui](https://github.com/shadcn-ui/ui) | MIT |
+| `emilkowalski` | 5 | — | [emilkowalski/skills](https://github.com/emilkowalski/skills) | MIT |
+| `wshobson` | 3 | — | [wshobson/agents](https://github.com/wshobson/agents) | MIT |
 | `caveman` | 20 | — | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) | MIT (`skills/` only) |
 | `taste` | 13 | — | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT |
 | `i-have-adhd` | 1 | — | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) | MIT |
 | `awesome-claude-skills` | 15 | — | [ComposioHQ/awesome-claude-skills](https://github.com/ComposioHQ/awesome-claude-skills) | Apache-2.0 (README only) |
 | `samuel` | 1 | — | [ar4mirez/samuel](https://github.com/ar4mirez/samuel) — just `flask` | MIT |
 | `martin` | 5 | — | this repo | MIT |
-| `afrus` | 4 | — | this repo — **opt-in**, see below | MIT |
 
 ## Install
 
@@ -39,7 +42,6 @@ That symlinks every collection into whichever tools it finds, so a later `git pu
 ./install.sh --list              # collections and counts
 ./install.sh --dry-run           # show what would happen, write nothing
 ./install.sh martin ponytail     # only these collections
-./install.sh afrus               # opt-in collections install only when named
 ./install.sh --profile ts-web    # one skill per concern, for one stack
 ./install.sh --claude ecc        # only Claude Code, only ecc
 ./install.sh --opencode          # only OpenCode
@@ -51,25 +53,25 @@ That symlinks every collection into whichever tools it finds, so a later `git pu
 
 Skills that this repo did not install are **never overwritten** — they're reported as skipped. Delete them by hand if you want this repo to own them.
 
-**Opt-in collections.** A collection listed in `OPT_IN_ONLY` at the top of `install.sh` is versioned here but stays out of the default install, and only lands when you name it. Right now that's just `afrus`: it answers the same sentences `martin` does ("implementa el issue 1500"), and two skills competing for one trigger makes the pick a coin toss.
+The standard profile for the Next.js + NestJS + PostgreSQL stack is `ts-web` (`./install.sh --profile ts-web`); use plain `./install.sh` only when you really want the whole catalogue.
 
 ### Profiles — install a subset, not the catalogue
 
-A tool hands the model every installed skill's description at once to decide which to load. Two things make that choice worse: **size** — 436 descriptions, most for stacks a given project does not use — and **overlap**. The catalogue has three TDD skills, four debugging skills, two git workflows and two security checklists, and skills with overlapping descriptions compete for the same trigger: the one that fires is a coin toss rather than the best one.
+A tool hands the model every installed skill's description at once to decide which to load. Two things make that choice worse: **size** — 445 descriptions, most for stacks a given project does not use — and **overlap**. The catalogue has three TDD skills, four debugging skills, two git workflows and two security checklists, and skills with overlapping descriptions compete for the same trigger: the one that fires is a coin toss rather than the best one.
 
 A profile fixes both. It installs **one skill per concern**, and only for the stack you are working in:
 
 ```bash
-./install.sh --profile ts-web     # Next.js + NestJS + PostgreSQL:  58 skills, 15 agents
-./install.sh --profile py-web     # Django / Flask + PostgreSQL:    62 skills, 16 agents
-./install.sh                      # the full catalogue again:      436 skills, 68 agents
+./install.sh --profile ts-web     # Next.js + NestJS + PostgreSQL:  67 skills, 15 agents
+./install.sh --profile py-web     # Django / Flask + PostgreSQL:    68 skills, 16 agents
+./install.sh                      # the full catalogue again:      445 skills, 68 agents
 ```
 
 **A profile install syncs.** It describes the whole installed set, not an addition to it, so switching from `ts-web` to `py-web` removes the Nest skills instead of leaving them behind. Only what this repo installed is ever removed — a skill or agent you put there yourself is never touched — and nothing is deleted from the repo: every skill stays one `./install.sh` away.
 
 #### One skill per concern
 
-[`profiles/CANON.md`](profiles/CANON.md) is where the picks are made and argued: for each concern, the canonical skill, the alternates it was chosen over, and why. `security-and-hardening` over `security-review` because it threat-models first and covers SSRF, supply chain and privacy, where the other spends a section on Solana. `test-driven-development` over `tdd-workflow` because it discovers the repo's real test commands before the first RED. And so on, 55 picks over 33 alternates.
+[`profiles/CANON.md`](profiles/CANON.md) is where the picks are made and argued: for each concern, the canonical skill, the alternates it was chosen over, and why. `security-and-hardening` over `security-review` because it threat-models first and covers SSRF, supply chain and privacy, where the other spends a section on Solana. `test-driven-development` over `tdd-workflow` because it discovers the repo's real test commands before the first RED. And so on, 66 picks over 45 alternates. The 2026-12 curation pass behind the current profile is recorded in [`docs/SKILLS-RESEARCH.md`](docs/SKILLS-RESEARCH.md): `ts-web` carries ~5.8k description tokens against ~28.2k for the full catalogue (about 80% less skill-index context), while adding the highest-install official skills for visual direction, shadcn/ui, motion craft, PostgreSQL, auth and TypeScript types.
 
 The alternates are not deleted — they stay in the repo, and any profile of your own can name them. What `lib/validate.sh` forbids is the *shipped* layers or `martin` naming one, so a routing table cannot quietly drift back to two skills per concern. Change your mind by moving a name between columns in `CANON.md`.
 
@@ -79,11 +81,11 @@ The two profiles share almost everything, so they are composed rather than copie
 
 | Layer | What | ts-web | py-web |
 |---|---|:-:|:-:|
-| [`core`](profiles/core.txt) | `martin` plus one canonical skill per stack-agnostic concern, and the review agents every stack gets | ✓ | ✓ |
-| [`web-react`](profiles/web-react.txt) | The frontend — React always | ✓ | ✓ |
-| [`data`](profiles/data.txt) | PostgreSQL, migrations, Redis | ✓ | ✓ |
+| [`core`](profiles/core.txt) | `martin` plus one canonical skill per stack-agnostic concern, production readiness audit, and the review agents every stack gets | ✓ | ✓ |
+| [`web-react`](profiles/web-react.txt) | The frontend — frontend-design, ui-ux-pro-max, shadcn, Emil Kowalski motion/animation skills, React patterns, a11y, e2e/browser evidence | ✓ | ✓ |
+| [`data`](profiles/data.txt) | Official Supabase PostgreSQL best practices, migrations, Redis | ✓ | ✓ |
 | [`docs`](profiles/docs.txt) | Word, PDF, slides, spreadsheets — file-type triggers, so nearly free in trigger competition | ✓ | ✓ |
-| [`ts-backend`](profiles/ts-backend.txt) | NestJS, Prisma, Node route handlers; `typescript-reviewer` | ✓ | |
+| [`ts-backend`](profiles/ts-backend.txt) | NestJS, Node route handlers and runtime, TypeScript types, auth implementation, Prisma; `typescript-reviewer` | ✓ | |
 | [`py-backend`](profiles/py-backend.txt) | Django, Flask, Celery, pytest; `python-reviewer`, `django-reviewer` | | ✓ |
 
 A profile line is a **collection** (the whole thing), a **skill** (just that one — names are unique across collections, and the validator fails if that stops being true, which is what lets a profile trim inside `ecc`'s 281), **`@layer`** to include another file, or **`agent:name`**. A profile installs exactly the agents it lists — with one exception it cannot reach: in OpenCode, the 25 agents the ECC plugin registers stay regardless, because they come from the plugin in `~/.opencode/`, not from this repo. Shared `*references/` directories come along automatically.
@@ -101,16 +103,19 @@ Copy a profile and edit it to make your own.
 
 Agents land elsewhere and do not go to all four — see [Agents](#agents).
 
+OpenCode skills are not slash commands in the way Claude Code's are. So every installed skill also gets an OpenCode command at `~/.config/opencode/commands/<skill>.md`, which makes it appear in the `/` picker and load that skill. [`commands/`](commands/) holds hand-written commands for the workflows that deserve better descriptions (`/martin-plan`, `/martin-work`, `/martin-verify`, `/martin-pr`, `/martin-close`); every other skill gets a generated command with the same effect. A command installs only when its skill is in the same run, and a profile prunes commands whose skill it drops.
+
 > **`~/.opencode/` is not OpenCode's config directory.** It's where the ECC plugin installs itself, and it's a common thing to get wrong. OpenCode's global config lives under `~/.config/opencode/`.
 
 ### Verifying
 
 Claude Code hot-loads skills — no restart needed.
 
-OpenCode ships a command that reports every skill it can see, and where it resolved each one from:
+OpenCode exposes both registries over its local API — skills include the path each one resolved from, commands include the slash commands from `~/.config/opencode/commands/`:
 
 ```bash
-opencode debug skill                 # full JSON, includes a "location" per skill
+opencode api get /api/skill          # JSON, includes "path" per skill
+opencode api get /api/command        # slash commands, including martin-*
 opencode debug paths                 # confirms the config dir it is actually using
 ```
 
@@ -128,7 +133,7 @@ ls ~/.copilot/skills
 
 ## Agents
 
-68 subagents from ECC, in [`agents/ecc/`](agents/ecc/) — the reviewers (`code-reviewer`, `security-reviewer`, and one per language), build-error resolvers, and planning agents. `martin-pr` dispatches these by name, with a fallback skill for each where agents are unavailable.
+68 subagents from ECC, in [`agents/ecc/`](agents/ecc/) — the reviewers (`code-reviewer`, `security-reviewer`, and one per language), build-error resolvers, and planning agents. `martin-verify` dispatches these by name, with a fallback skill for each where agents are unavailable.
 
 **Unlike skills, agents are not one portable format.** Each tool wants its own, so `install.sh` does something different per tool instead of pretending otherwise:
 
@@ -259,6 +264,22 @@ The upstream repo also has `deprecated/` (empty — no skills left in it) and `i
 
 Design sense for agents, from [Next Level Builder](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill): `brand`, `design`, `ui-styling`, `banner-design`, `slides`, `ui-ux-pro-max` — logo/CIP/mockup generation, a token-driven design system, and a BM25-searched slide-deck builder with real scripts and CSV decision tables, not just prose. Upstream ships 7; `design-system` collides with ecc's skill of the same name (see [Name collisions](#name-collisions)) and is excluded here in favor of it. Vendored from `.claude/skills/` (canonical) rather than the near-duplicate copy under `cli/assets/skills/` (bundled for the project's own installer CLI).
 
+### `supabase` — 1 skill
+
+Official PostgreSQL guidance from [supabase/agent-skills](https://github.com/supabase/agent-skills): `supabase-postgres-best-practices` — 32 rule files covering query/index design, connection pooling, RLS and privileges, schema constraints/types, locking, data access patterns and monitoring. MIT; replaces the 3.8KB `ecc/postgres-patterns` summary as the canonical database skill while keeping it as an alternate.
+
+### `shadcn` — 1 skill
+
+Official shadcn/ui skill from [shadcn-ui/ui](https://github.com/shadcn-ui/ui): `shadcn`. Enforces shadcn composition rules for Radix/Base UI primitives, forms, fields, icons, chat, registry and design-system work. MIT; matches the React 19 + Tailwind + Radix stack the web profiles target and supersedes `uiux-pro-max/ui-styling`.
+
+### `emilkowalski` — 5 skills
+
+Design-engineering and motion craft from [emilkowalski/skills](https://github.com/emilkowalski/skills): `emil-design-eng`, `animate`, `review-animations`, `animation-performance`, `break-ui`. MIT. The upstream has 23 skills; these five are the high-signal set for building, reviewing, performance-tuning and edge-case-breaking UI without importing overlapping animation variants.
+
+### `wshobson` — 3 skills
+
+Selected backend robustness skills from [wshobson/agents](https://github.com/wshobson/agents): `auth-implementation-patterns` (JWT, refresh rotation, sessions, OAuth2, RBAC, ownership, password/rate-limit practices), `typescript-advanced-types` (generics, conditional/mapped types, type-safe API clients/emitters) and `nodejs-backend-patterns` (middleware, error handlers, pooling, caching, auth). MIT. Their `references/details.md` and `advanced-patterns.md` are vendored alongside.
+
 ### `caveman` — 20 skills
 
 The compressed-context toolkit behind the "makes Claude talk like a caveman" pitch, from [Julius Brussee](https://github.com/JuliusBrussee/caveman): `caveman-commit`, `caveman-compress`, `cavecrew`, `surgical-patch`, `verify-and-stop`, and more, aimed at cutting token use through terser output and tighter verification loops. The upstream repo's compression *engine* is BSL-1.1 (not open source), but its `skills/` directory is explicitly carved out as MIT in the repo's own `LICENSING.md` — see [`licenses/CAVEMAN-LICENSE`](licenses/CAVEMAN-LICENSE). Vendored from the root `skills/` (20 skills); `plugins/caveman/skills/` is a smaller duplicate bundled for plugin-store packaging and was skipped.
@@ -288,38 +309,62 @@ If you want the dropped one instead, copy it out of the upstream repo under a di
 
 ---
 
-## `martin` — a five-stage workflow for any project
+## `martin` — the standard five-stage workflow for any project
 
 ```
 /martin-plan ──▶ /martin-work ──▶ /martin-verify ──▶ /martin-pr ──▶ /martin-close
      │               │                 │                │               │
-  approve         no push         user tests        push + PR      write down
-  the plan                       it manually        (2 gates)     what was decided
+  approve         no push        gates + review     push + PR      write down
+  the plan                      + tests only if    (2 gates)     if it matters
+                                  needed
 ```
 
-The four stages `afrus` has, plus a fifth that closes the loop — with every dependency made optional and the design vocabulary made explicit. It runs in a single repo or several, with or without a `repos.json` registry, with or without OpenSpec, starting from a GitHub issue **or** from a sentence the user typed. Anything it cannot find, it detects and reports rather than refusing to start.
+The standard workflow: five stages from request to closed loop, with every dependency made optional and the design vocabulary made explicit. It runs in a single repo or several, with or without a `repos.json` registry, with or without OpenSpec, starting from a GitHub issue **or** from a sentence the user typed. Anything it cannot find, it detects and reports rather than refusing to start.
 
-### Design principles as a diagnostic lens, not a target shape
+### Risk tiers drive the amount of ceremony
 
-The thing that makes this collection worth having is what it *refuses* to do. SOLID, GRASP and Clean Code live in [`skills/martin/martin-references/design-principles.md`](skills/martin/martin-references/design-principles.md) as **vocabulary for naming a problem that already exists**, never as a shape to build toward.
+`martin-plan` classifies every task and records it in the run state. Higher tiers add checks; they never remove the non-negotiable floor (clean tree, real gates, no push/PR without approval).
 
-Every abstraction has to clear a three-question gate, answered in writing:
+| Tier | Typical change | Plan / work | Verify | Close |
+|---|---|---|---|---|
+| `lite` | Docs, copy, rename, trivial local fix; 1–2 files, <30 lines, no auth/schema/payments/deps/public contract | Short plan; focused test or check | Affected checks only; no coverage/E2E/reviewers/manual by default | Optional one-line cleanup |
+| `standard` | Normal feature or bug across a few files | TDD, batched by vertical slice | Project gates; runtime proof where HTTP/UI behavior changed; one independent reviewer + triggered specialists; diff coverage if available; manual only for subjective UX | Only if a real record/evidence/cleanup exists |
+| `high-risk` | Auth, permissions, payments, personal data, migrations, security, public contracts, architecture, multi-repo, >5 files | Full TDD and design analysis | Full gates + runtime auth/data/rollback evidence + security/stack/db reviewers + manual checklist where needed | Mandatory; production status must distinguish merged/deployed/confirmed/unobserved |
 
-1. What exists **today** that this removes? (with `file:line` and a count)
-2. What breaks if I don't? (a concrete failure, not a feeling)
-3. What does the reader pay? (one more indirection to follow)
+Model guidance: use the stronger reasoning model for `martin-plan` and the review step of `martin-verify`; a balanced coding model for `martin-work` (escalate after two repeated failures on the same test); a cheap/fast model for `martin-pr` and `martin-close`. Keep the two push/PR approval gates separate — automation should never collapse an outward-facing yes.
 
-No answer to (1) means it does not get built — the idea gets recorded with the trigger that would change the answer ("extract a strategy once a third payment provider lands"). A deferred pattern with a named trigger is a decision; without one it is a wish.
+### Minimalism gate, not a textbook
 
-Each SOLID principle is written as **smell → evidence to cite → minimal fix → what not to do**, and there is an explicit *reject on sight* list: speculative interfaces, indirection with one caller, config for values that never vary, wrappers that only forward, a generic with one instantiation. The sharpest entry is the DIP caveat — an interface with one implementation, no second one planned, and no test that needs a seam is not dependency inversion, it is ceremony.
+[`skills/martin/martin-references/design-principles.md`](skills/martin/martin-references/design-principles.md) is now a short diagnostic gate, not a SOLID/GRASP essay. Use it only when a structural choice is live; repo conventions (`CLAUDE.md`, `AGENTS.md`, ADRs, existing patterns) win.
 
-### A routing table, because prose checklists get half-executed
+Every proposed interface, abstraction, layer, config switch or dependency answers three questions in writing:
 
-[`skills/martin/martin-references/skill-routing.md`](skills/martin/martin-references/skill-routing.md) maps a signal to the catalog skill that handles it — `.tsx` → `react-patterns`, a Nest controller → `nestjs-patterns`, any migration → `database-migrations`, a red build → the `build-error-resolver` agent. Same reasoning as the registry that `afrus` uses for build commands: knowledge encoded as data either gets used or fails loudly, while a checklist written in prose gets partially executed and quietly skipped.
+1. What exists **today** that this removes? (`file:line` + count)
+2. What concrete failure breaks if I don't?
+3. What does the reader pay?
 
-Every skill and agent named in that table was verified present in this repo. The security row is not a judgment call: auth, user input reaching a query or a path, secrets, uploads, user-controlled outbound URLs, payments or personal data means `security-review` and `security-and-hardening` get read at plan time, not at review time.
+No answer to (1) means write the duplicated line instead. Rejected ideas are recorded only with a verifiable trigger: default to a one-line `// Deferred: <what> until <trigger>` at the code site; ADRs only for high-risk architecture/data/contract decisions.
 
-`martin-pr` dispatches the ECC review agents that match the diff — and because agents only install for Claude Code and OpenCode, the table carries a fallback skill per agent so the review stage still does something real under Codex and Copilot.
+### Deterministic routing and compact state
+
+[`skills/martin/martin-references/skill-routing.md`](skills/martin/martin-references/skill-routing.md) is a compact signal index. File-based routing is deterministic: `martin-ctl.py route` maps changed/planned paths and diff signals to skills and reviewer triggers; the model uses judgment only where paths do not tell the story. Security triggers stay non-negotiable.
+
+Each run uses one ignored handoff file — `.claude/runs/<branch-slug>.md` — with tier, acceptance criteria, reuse inventory (existing helpers/fixtures), trigger-bearing deferrals, TDD slices and verification lines (`VERIFIED_AT <repo>=<sha>`). Each stage starts in a fresh session reading that state + the diff, so prior exploration, logs and chat are not re-read at every step.
+
+The helper [`skills/martin/martin-references/scripts/martin-ctl.py`](skills/martin/martin-references/scripts/martin-ctl.py) removes mechanical work from the model:
+
+```bash
+python3 .../martin-references/scripts/martin-ctl.py context   # repos, base+source, branch, head, dirty, state path
+python3 .../martin-references/scripts/martin-ctl.py state      # ensure ignored run-state path
+python3 .../martin-references/scripts/martin-ctl.py route      # files/diff -> skills + triggered reviewers
+python3 .../martin-references/scripts/martin-ctl.py pre-pr --state <state>  # clean, SHA match, fetch, base drift
+```
+
+`martin-verify` is the single owner of build/test/lint, diff coverage, `ponytail-review` and conditional reviewers. Reviewers are dispatched by tier and path triggers (one `code-reviewer` in `standard`; full triggered set in `high-risk`; none in `lite` unless risk appears), receive only the acceptance criteria + `diff -U5` + touched tests, and return terse findings. Technical checks repeat only when code changes; approval gates happen once per decision. `martin-pr` uses `pre-pr` to validate the clean tree, exact `VERIFIED_AT` commits and base-branch drift, then pushes and opens the PR behind its two approval gates — without re-running checks or reviewers. If verification edits code, the fix is committed, affected gates and runtime test re-run, and the SHA updated; if the same failure repeats twice, escalate instead of looping.
+
+### Stage 5 is conditional
+
+Stages 1–4 end at a merged PR; not every change needs a close ritual. `martin-close` runs only where there is value: `lite` gets optional cleanup, `standard` runs only for real deferred decisions, deployed evidence, unfixed findings or cleanup, and `high-risk` is mandatory. It records only trigger-bearing decisions (local comment by default; ADR for architecture/data/contract), distinguishes `MERGED`/`DEPLOYED`/`CONFIRMED`/`UNOBSERVED` instead of equating merge with production proof, tracks or accepts MEDIUM/LOW findings, and captures at most one real lesson — "nothing worth recording" is a normal outcome.
 
 ### Stage 5 exists because nothing else writes anything down
 
@@ -327,110 +372,16 @@ Stages 1–4 end at a merged PR, and every reason the change took the shape it d
 
 [`martin-close`](skills/martin/martin-close/SKILL.md) rescues the three things that are expensive to reconstruct: the deferred design decisions **with their triggers** (to an ADR, a comment, or project memory), whether the change actually worked where it shipped rather than just locally, and the one thing worth doing differently — where "nothing worth recording" is an explicitly legitimate answer, because forcing a lesson out of every change produces clutter that buries the real ones.
 
-### What it kept from `afrus`
+### Operational rules that are not negotiable
 
-The operational scar tissue, which is stack-independent: `origin/HEAD` is a stale cache so the base branch comes from recently merged PRs; a `lint` script with `--fix` baked in mutates the tree it is judging; a bare `vitest` is watch mode and hangs in a non-tty; "nothing ran" is never reported as "everything passed"; a bug fix starts with a test that fails *for the reported reason*; and nothing outward-facing happens without an explicit yes.
+The hard-won, stack-independent rules: the base branch comes from `repos.json` (or the repo-configured default; ask if ambiguous) — never `origin/HEAD`, `gh` defaults or a folder name; a `lint` script with `--fix` baked in or tests with `-u` mutate the tree a gate is judging; a bare `vitest` is watch mode and hangs in a non-tty; "nothing ran" is never reported as "everything passed"; a bug fix starts with a test that fails *for the reported reason*; and nothing outward-facing happens without an explicit yes.
 
----
+### Registry and verify driver
 
-## `afrus` — the original, wired to one workspace
+The bundled [`examples/`](examples/) make repo knowledge **data** instead of prose. The `martin-*` skills read it: base branches, install commands, verify gates, coverage and i18n paths are not reconstructed from memory each session. That matters most solo, where nobody else notices lint quietly never ran, and it gets *stronger* in a multi-repo workspace.
 
-**Opt-in:** `./install.sh afrus`. This is the collection `martin` was generalised from, kept unchanged because it encodes assumptions that are correct for one specific setup and wrong as defaults.
-
-Built for **multi-repo workspaces**, where a single issue routinely spans a backend and a frontend that live in different repos, under different orgs, with different base branches and different verify commands.
-
-```
-/afrus-plan  ──▶  /afrus-work  ──▶  /afrus-verify  ──▶  /afrus-pr
-     │                 │                  │                 │
-   approve          no push          user tests        push + PR
-   the plan                          it manually       (2 gates)
-```
-
-The stages are separate skills, not one pipeline, so you can re-enter at any point. Review feedback usually means going back to `afrus-work` and then `afrus-verify` — without redoing the planning.
-
-### Why it's built this way
-
-Two ideas do most of the work:
-
-**1. Repo knowledge is data, not prose.** A checklist that says "run test, build and lint" gets *partially* executed — the model runs what it remembers and quietly skips the rest. A `repos.json` registry plus a `verify.sh` driver either runs or fails loudly. Base branches, verify commands and per-repo traps live in the registry; the skills just read it.
-
-**2. The human holds the trigger.** Three hard approval gates: after the plan, before `git push`, before opening the PR. Nothing outward-facing happens without an explicit yes.
-
-### `afrus-plan` — understand before touching anything
-
-**Triggers:** an issue number or URL, "plan issue 1500", "analiza el issue N", `/afrus-plan`
-
-Reads the issue *exhaustively* — every comment, not just the body, plus linked issues and PRs. Then traces the real execution path in the code rather than reasoning from file names, and states findings with `file:line` citations.
-
-Optionally queries production **read-only** when the design genuinely depends on real data shape or volume. `SELECT` only, credentials from `.env`, and it recommends connecting through `PGOPTIONS='-c default_transaction_read_only=on'` so writes fail at the server instead of relying on good intentions.
-
-Produces an OpenSpec change under `openspec/changes/<slug>/` stating why, what changes, spec deltas, and a task list in **TDD order** — the failing test before the code that satisfies it.
-
-On design vocabulary, it's deliberately restrained: SOLID/GoF/GRASP are available *when they remove duplication that exists today*, never speculatively. An abstraction with one implementation is worse than the duplication it replaced.
-
-**Ends by stopping.** Writes no implementation code.
-
-### `afrus-work` — implement, test-first, in the open
-
-**Triggers:** "implementa", "empeza a trabajar el issue N", `/afrus-work`
-
-Syncs the base branch **from the registry** and creates branches like `fix/1500-blast-messages` or `feat/1507-landing-merge-tags`. No `#` in the name — it's a comment character in bash. When an issue spans repos, the same branch name is used in each.
-
-Defects and features open differently:
-
-- **`fix/`** — first write a test that reproduces the bug. It must **fail, and fail for the reported reason**. A test that passes immediately means you haven't reproduced the issue. The failing output gets shown before anything is fixed.
-- **`feat/`** — per task: failing test → minimal implementation → green → refactor, committing at each green point.
-
-Throughout, it explains what it's about to touch before touching it, presents `OPTIONS: A/B/C` with a recommendation when two designs are defensible, and reports surprises rather than opportunistically fixing them. Schema, migrations, API contracts, auth, payments and dependencies need explicit confirmation.
-
-**Does not push.**
-
-### `afrus-verify` — prove it works
-
-**Triggers:** "verifica", "corre los tests", `/afrus-verify`
-
-Runs `./.claude/verify.sh`, which reads the registry and executes build → test → lint per repo, failing fast. Four kinds of verification:
-
-- **Gates** — never substitute ad-hoc commands; the registry exists because the real commands have traps
-- **i18n** — scoped per-feature locale completeness, not a global check (see below)
-- **Local API** — real `curl` calls against a running service, saved verbatim for the PR
-- **Local UI** — Playwright drives the actual flow and captures a screenshot
-
-Then it hands you a numbered **manual checklist** — exact URL, login, steps, expected result — and waits. Playwright is not a substitute for your own eyes; a change isn't verified until you've seen it work.
-
-Credentials come from `$TEST_USER` / `$TEST_PASS` in `.env`. Never inline a working login into a skill file.
-
-### `afrus-pr` — two gates, then ship
-
-**Triggers:** "hace el PR", "abri el pull request", `/afrus-pr`
-
-Re-runs the gates from scratch — work drifts, and stage 3's output is not evidence about stage 4. Runs the review agents (`code-reviewer`, `vue-reviewer`, `security-reviewer`, `pr-test-analyzer`, plus whatever the stack calls for — see [Agents](#agents)), fixes CRITICAL and HIGH, and reports MEDIUM/LOW in the PR rather than dropping them. Archives the OpenSpec change so `changes/` doesn't grow forever.
-
-Then it **asks before pushing**, and **asks again before opening the PR**. Finishing a push is not permission to open a PR.
-
-The PR body is structured:
-
-```markdown
-cc @<reviewer>
-
-## What was done? (changes)
-## Why was it done?
-Closes #<N>
-## Tested Locally
-   API: the actual curl calls and observed status codes
-   UI:  the Playwright flow and screenshots
-## Findings
-## Open questions
-```
-
-Base branch comes from the registry, never from `gh`'s default. Multi-repo PRs cross-link each other.
-
-### The registry
-
-The driver handles both layouts; choose the template that matches your workspace:
-
-- Single repo — [`examples/single-repo-registry/`](examples/single-repo-registry/): one entry, same value of the registry concept (the gate commands become data)
-- Multiple repos — [`examples/multi-repo-registry/`](examples/multi-repo-registry/): one entry per repo, the reason the registry exists
+- Single repo — [`examples/single-repo-registry/`](examples/single-repo-registry/): one entry, same schema, same driver
+- Multiple repos — [`examples/multi-repo-registry/`](examples/multi-repo-registry/): one entry per repo
 
 **Single repo:**
 
@@ -455,7 +406,7 @@ cp examples/multi-repo-registry/verify.sh           <workspace>/.claude/verify.s
 ./.claude/verify.sh --coverage api-service
 ```
 
-Each repo records its slug, base branch, install command, verify gates, coverage command, i18n path, and notes.
+Each repo records its slug, base branch, install command, verify gates, coverage command, i18n path and notes. `verify.sh` keeps full output in `/tmp/martin-verify/<repo>-<sha>.log`, prints only PASS/FAIL/SKIP and failure tails, and fails if a gate mutates the tree; `martin-verify` runs it when present and `martin-pr` never re-runs it.
 
 The traps encoded in the template are real ones, and they're the reason the registry exists at all:
 
@@ -463,21 +414,20 @@ The traps encoded in the template are real ones, and they're the reason the regi
 |---|---|
 | `lint` with `--fix` baked in | **Mutates the tree.** A gate must not rewrite the code it's judging. |
 | Bare `vitest` / `jest --watch` | **Watch mode.** Hangs forever in a non-tty. Gates need `vitest run`. |
-| `origin/HEAD` | A stale local cache, regularly wrong. The authoritative base is what recent merged PRs targeted: `gh pr list --state merged --json baseRefName`. |
+| `origin/HEAD` | A stale local cache, regularly wrong. The authoritative base is the registry (or repo-configured default); if ambiguous, ask. Recent merged PRs are only corroboration. |
 | A repo with no linter | Must record a visible SKIP. "Nothing ran" is not "everything passed". |
 | A repo with no gates at all | `verify.sh` exits **non-zero** rather than printing a false pass. |
 | Directory name ≠ repo name | `gh` needs the slug, not the folder. |
+| Test snapshots / codegen mutate files | `-u` and build scripts can rewrite tracked files; `verify.sh` checks `git status` after gates and fails on mutation. |
 
 ### Adapting it to your own project
 
 The skills are written against the registry, not against any specific company's repos — the names in the template are placeholders. To adopt them:
 
 1. Copy `repos.json` and `verify.sh` into your workspace's `.claude/`
-2. Fill in your repos; confirm each base branch with `gh pr list --state merged --json baseRefName`
-3. Adjust the PR template's `cc @<reviewer>` and section headings to your team's convention
-4. Point `$TEST_USER` / `$TEST_PASS` at a test account in your `.env`
-
-If your team doesn't use OpenSpec, drop step 4 of `afrus-plan` and keep the rest — the TDD ordering and the gates are independent of it.
+2. Fill in your repos; set each base branch explicitly from the repo configuration (or ask when ambiguous) and treat recent merged PRs only as corroboration
+3. Point `$TEST_USER` / `$TEST_PASS` at a test account in your `.env`
+4. Follow the project's own plan/OpenSpec convention; if it has none, `martin-plan` writes the plan in the conversation
 
 ---
 
@@ -518,5 +468,9 @@ This repo is MIT. The vendored collections keep their upstream licenses, preserv
 - [`licenses/SAMUEL-LICENSE`](licenses/SAMUEL-LICENSE) — Copyright (c) 2025 ar4mirez — MIT
 - [`licenses/AWESOME-CLAUDE-SKILLS-LICENSE`](licenses/AWESOME-CLAUDE-SKILLS-LICENSE) — Apache-2.0 per the repo's README; no separate LICENSE file upstream
 - [`licenses/ANTHROPIC-SKILLS-LICENSE`](licenses/ANTHROPIC-SKILLS-LICENSE) — **no license upstream** — read before relying on `skills/anthropic/`
+- [`licenses/SUPABASE-LICENSE`](licenses/SUPABASE-LICENSE) — Copyright (c) Supabase — MIT
+- [`licenses/SHADCN-LICENSE`](licenses/SHADCN-LICENSE) — Copyright (c) shadcn — MIT
+- [`licenses/EMILKOWALSKI-LICENSE`](licenses/EMILKOWALSKI-LICENSE) — Copyright (c) Emil Kowalski — MIT
+- [`licenses/WSHOBSON-LICENSE`](licenses/WSHOBSON-LICENSE) — Copyright (c) wshobson — MIT
 
 All credit for the vendored collections goes to their authors. This repo bundles them for easier installation across four tools.

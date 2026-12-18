@@ -9,8 +9,8 @@
 #
 # Note: ~/.opencode/ is NOT OpenCode's config directory - it is where the ECC
 # plugin installs itself. OpenCode's global config lives in ~/.config/opencode.
-# Verified with `opencode debug skill`, which reports the resolved location of
-# every skill it can see.
+# Verified with `opencode api get /api/skill`, which reports the resolved path
+# of every skill OpenCode can see.
 #
 # Subagents ship too, but they are NOT one portable format the way skills are:
 # Claude Code takes them as-is, OpenCode needs them converted, and Codex and
@@ -18,7 +18,6 @@
 #
 #   ./install.sh                      all collections, every tool detected
 #   ./install.sh martin ponytail      only these collections
-#   ./install.sh afrus                opt-in collections install only when named
 #   ./install.sh --claude ecc         only Claude, only ecc
 #   ./install.sh --codex vercel       only Codex, only vercel
 #   ./install.sh --copilot vercel     only Copilot, only vercel
@@ -36,6 +35,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$ROOT/skills"
 AGENTS_SRC="$ROOT/agents"
+COMMANDS_SRC="$ROOT/commands"
 CONVERTER="$ROOT/lib/to-opencode-agent.py"
 [ -d "$SRC" ] || { echo "FATAL: $SRC not found" >&2; exit 2; }
 
@@ -44,22 +44,9 @@ red=$'\033[31m'; grn=$'\033[32m'; yel=$'\033[33m'; dim=$'\033[2m'; bold=$'\033[1
 ALL_COLLECTIONS=()
 for d in "$SRC"/*/; do ALL_COLLECTIONS+=("$(basename "$d")"); done
 
-# Present in the repo, but not installed unless named explicitly. `afrus` is
-# wired to one specific multi-repo workspace, and its triggers are the same
-# sentences `martin` answers to for any project - two skills competing for
-# "implementa el issue N" makes the pick a coin toss.
-OPT_IN_ONLY=(afrus)
-
-is_opt_in() {
-  local c="$1" o
-  for o in "${OPT_IN_ONLY[@]}"; do [ "$c" = "$o" ] && return 0; done
-  return 1
-}
-
 if [ "${1:-}" = "--list" ]; then
   for c in "${ALL_COLLECTIONS[@]}"; do
-    note=""; is_opt_in "$c" && note="  (opt-in: name it explicitly)"
-    printf "  %-12s %3d skills%s\n" "$c" "$(find "$SRC/$c" -maxdepth 3 -name SKILL.md | wc -l)" "$note"
+    printf "  %-12s %3d skills\n" "$c" "$(find "$SRC/$c" -maxdepth 3 -name SKILL.md | wc -l)"
   done
   for d in "$AGENTS_SRC"/*/; do
     [ -d "$d" ] && printf "  %-12s %3d agents\n" "$(basename "$d")" "$(find "$d" -maxdepth 1 -name '*.md' | wc -l)"
@@ -93,7 +80,7 @@ if [ -n "$PROFILE" ] && [ ${#COLLECTIONS[@]} -gt 0 ]; then
 fi
 
 if [ -z "$PROFILE" ] && [ ${#COLLECTIONS[@]} -eq 0 ]; then
-  for c in "${ALL_COLLECTIONS[@]}"; do is_opt_in "$c" || COLLECTIONS+=("$c"); done
+  COLLECTIONS=("${ALL_COLLECTIONS[@]}")
 fi
 for c in "${COLLECTIONS[@]}"; do
   [ -d "$SRC/$c" ] || { echo "${red}unknown collection: $c${off} (have: ${ALL_COLLECTIONS[*]})" >&2; exit 2; }
@@ -219,7 +206,10 @@ WANTED_SKILLS=" $(for e in "${ENTRIES[@]}"; do printf '%s ' "$(basename "$e")"; 
 WANTED_AGENTS=" ${PROFILE_AGENTS[*]:-} "
 
 installed=0; skipped=0; replaced=0; pruned=0
-for target in "${TARGETS[@]}"; do
+c_installed=0; c_skipped=0; c_pruned=0
+for ti in "${!TARGETS[@]}"; do
+  target="${TARGETS[$ti]}"
+  tool="${TOOLS[$ti]}"
   echo "${bold}=== $target${off} ${dim}(skills)${off}"
   [ "$DRY" -eq 1 ] || mkdir -p "$target"
   for skilldir in "${ENTRIES[@]}"; do
@@ -267,6 +257,104 @@ for target in "${TARGETS[@]}"; do
     done
   fi
   echo
+
+  # OpenCode skills are not slash commands the way Claude Code's are. Every
+  # installed skill also gets an OpenCode command that loads it, so it appears
+  # in the `/` picker; curated commands/ files override the generic one where
+  # a better description matters.
+  if [ "$tool" = opencode ]; then
+    command_dir="$(dirname "$target")/commands"
+    gen_mark="<!-- generated-by: duendecillo2/skills -->"
+    echo "${bold}=== $command_dir${off} ${dim}(commands)${off}"
+    [ "$DRY" -eq 1 ] || mkdir -p "$command_dir"
+
+    # Curated commands first (martin).
+    if [ -d "$COMMANDS_SRC" ]; then
+      for src_cmd in "$COMMANDS_SRC"/*/*.md; do
+        [ -f "$src_cmd" ] || continue
+        name="$(basename "$src_cmd" .md)"
+        # A command belongs to a skill. If the profile did not install that
+        # skill, the command is not installed either.
+        case "$WANTED_SKILLS" in *" $name "*) ;; *) continue ;; esac
+        c="$(basename "$(dirname "$src_cmd")")"
+        dest="$command_dir/$name.md"
+
+        if [ -e "$dest" ] || [ -L "$dest" ]; then
+          if [ -L "$dest" ] && [[ "$(readlink -f "$dest")" == "$COMMANDS_SRC"/* ]]; then
+            [ "$DRY" -eq 1 ] || rm -f "$dest"
+          elif grep -qF "$gen_mark" "$dest" 2>/dev/null; then
+            [ "$DRY" -eq 1 ] || rm -f "$dest"
+          else
+            echo "  ${yel}SKIP${off} $name ${dim}(already exists and is not managed by this repo)${off}"
+            c_skipped=$((c_skipped + 1)); continue
+          fi
+        fi
+
+        if [ "$DRY" -eq 1 ]; then
+          echo "  ${dim}would install${off} /$name ${dim}<- $c${off}"
+        elif [ "$MODE" = symlink ]; then
+          ln -s "$src_cmd" "$dest"
+        else
+          cp "$src_cmd" "$dest"
+        fi
+        c_installed=$((c_installed + 1))
+      done
+    fi
+
+    # Generic commands for every other installed skill.
+    for skilldir in "${ENTRIES[@]}"; do
+      [ -f "$skilldir/SKILL.md" ] || continue
+      name="$(basename "$skilldir")"
+      case "$WANTED_SKILLS" in *" $name "*) ;; *) continue ;; esac
+      if [ -d "$COMMANDS_SRC" ] && find "$COMMANDS_SRC" -mindepth 2 -maxdepth 2 -name "$name.md" -print -quit | grep -q .; then
+        continue
+      fi
+      dest="$command_dir/$name.md"
+
+      if [ -e "$dest" ] || [ -L "$dest" ]; then
+        if { [ -L "$dest" ] && [[ "$(readlink -f "$dest")" == "$COMMANDS_SRC"/* ]]; } \
+           || grep -qF "$gen_mark" "$dest" 2>/dev/null; then
+          [ "$DRY" -eq 1 ] || rm -f "$dest"
+        else
+          echo "  ${yel}SKIP${off} $name ${dim}(already exists and is not managed by this repo)${off}"
+          c_skipped=$((c_skipped + 1)); continue
+        fi
+      fi
+
+      if [ "$DRY" -eq 1 ]; then
+        echo "  ${dim}would install${off} /$name ${dim}<- generated${off}"
+      else
+        cat > "$dest" <<EOF
+---
+description: "Load the $name skill"
+---
+
+$gen_mark
+Load and follow the \`$name\` skill exactly.
+EOF
+      fi
+      c_installed=$((c_installed + 1))
+    done
+
+    if [ -n "$PROFILE" ] && [ -d "$command_dir" ]; then
+      for existing in "$command_dir"/*.md; do
+        [ -e "$existing" ] || [ -L "$existing" ] || continue
+        ours=0
+        if [ -L "$existing" ] && [[ "$(readlink -f "$existing")" == "$COMMANDS_SRC"/* ]]; then ours=1; fi
+        if grep -qF "$gen_mark" "$existing" 2>/dev/null; then ours=1; fi
+        [ "$ours" -eq 1 ] || continue
+        name="$(basename "$existing" .md)"
+        case "$WANTED_SKILLS" in *" $name "*) continue ;; esac
+        if [ "$DRY" -eq 1 ]; then
+          echo "  ${dim}would remove${off} /$name ${dim}(not in profile $PROFILE)${off}"
+        else
+          rm -f "$existing"
+        fi
+        c_pruned=$((c_pruned + 1))
+      done
+    fi
+    echo
+  fi
 done
 
 # ---------------------------------------------------------------------------
@@ -400,6 +488,11 @@ echo "${bold}--- summary ---${off}"
 echo "${grn}skills installed:${off} $installed   ${dim}(of which refreshed: $replaced)${off}"
 [ "$skipped" -gt 0 ] && echo "${yel}skills skipped:${off} $skipped unmanaged path(s) left untouched - remove them by hand to let this repo own them"
 [ "$pruned" -gt 0 ] && echo "${grn}skills removed:${off} $pruned no longer in profile $PROFILE ${dim}(still in the repo - reinstall any time)${off}"
+if [ $((c_installed + c_skipped + c_pruned)) -gt 0 ]; then
+  echo "${grn}OpenCode commands:${off} $c_installed installed   ${dim}(slash commands that load a skill)${off}"
+  [ "$c_skipped" -gt 0 ] && echo "${yel}commands skipped:${off} $c_skipped unmanaged path(s) left untouched"
+  [ "$c_pruned" -gt 0 ] && echo "${grn}commands removed:${off} $c_pruned no longer in profile $PROFILE"
+fi
 if [ "$WANT_AGENTS" -eq 1 ] && [ -d "$AGENTS_SRC" ]; then
   echo "${grn}agents installed:${off} $a_installed   ${dim}(of which converted for OpenCode: $a_converted)${off}"
   [ "$a_skipped" -gt 0 ] && echo "${yel}agents skipped:${off} $a_skipped unmanaged path(s) left untouched"
@@ -408,13 +501,13 @@ if [ "$WANT_AGENTS" -eq 1 ] && [ -d "$AGENTS_SRC" ]; then
 fi
 [ "$DRY" -eq 1 ] && echo "${yel}dry run - nothing was written${off}"
 
-if [ "$DRY" -eq 0 ] && [ $((installed + a_installed)) -gt 0 ]; then
+if [ "$DRY" -eq 0 ] && [ $((installed + c_installed + a_installed)) -gt 0 ]; then
   echo
   echo "${dim}Verify:${off}"
   for t in "${TOOLS[@]}"; do
     case "$t" in
       claude)   echo "  ${dim}Claude Code:${off} restart is not required - skills hot-load" ;;
-      opencode) echo "  ${dim}OpenCode:${off}    opencode debug skill | grep <name>; opencode debug agent <name>" ;;
+      opencode) echo "  ${dim}OpenCode:${off}    opencode api get /api/skill | grep <name>; opencode api get /api/command" ;;
       codex)    echo "  ${dim}Codex:${off}       ls $CODEX_DIR - built-ins live beside it under .system/" ;;
       copilot)  echo "  ${dim}GitHub Copilot:${off} ls $COPILOT_DIR" ;;
     esac

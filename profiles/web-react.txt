@@ -1,5 +1,13 @@
-# web-react — the frontend both stacks share. React always.
+# web-react — React plus the UI stack both web profiles share.
 
+frontend-design
+ui-ux-pro-max
+shadcn
+emil-design-eng
+animate
+review-animations
+animation-performance
+break-ui
 react-patterns
 nextjs-turbopack
 react-performance
@@ -7,7 +15,6 @@ react-testing
 e2e-testing
 browser-testing-with-devtools
 frontend-a11y
-ui-ux-pro-max
 
 agent:react-reviewer
 agent:e2e-runner

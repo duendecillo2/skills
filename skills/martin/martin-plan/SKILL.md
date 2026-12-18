@@ -1,125 +1,104 @@
 ---
 name: martin-plan
 description: >
-  Stage 1 of the martin workflow. Turns a request — a GitHub issue, a ticket, or
-  a plain description — into an approved plan: reads the request exhaustively,
-  traces the real execution path, analyses the design with SOLID/GRASP/Clean Code
-  as a diagnostic lens, and produces a TDD-ordered task list. Stops for approval
-  before any code is written. Works in any project, single-repo or multi-repo,
-  with or without an issue tracker. Use when the user gives an issue number, a
-  URL, or describes work to do, says "plan", "planea", "analiza el issue N",
-  "que habria que hacer", or invokes /martin-plan.
+  Stage 1 of the martin workflow. Turns a request, ticket or issue into an
+  approved minimal plan: classifies risk tier (lite/standard/high-risk), reads
+  only relevant context, traces the real execution path, names reusable code,
+  records only trigger-bearing deferrals, and stops for approval before any
+  code. Use when the user gives an issue number or URL, says "plan", "planea",
+  "analiza el issue N", "que habria que hacer", or invokes /martin-plan.
 ---
 
 # martin-plan
 
-Stage 1 of 5: `martin-plan` -> `martin-work` -> `martin-verify` -> `martin-pr` -> `martin-close`.
+Stage 1 of 5: `martin-plan` → `martin-work` → `martin-verify` → `martin-pr` → `martin-close`.
 
-Produce a plan the user approves. **Write no implementation code in this stage.**
+Produce the smallest approved plan that lets a fresh session implement without redoing discovery. **Write no implementation code.**
 
-## 0. Load the shared references
+Helper: `../martin-references/scripts/martin-ctl.py` (relative to this skill's directory; run with `python3`).
 
-Both, before anything else:
+## 0. Gather deterministic context first
 
-- `../martin-references/design-principles.md` — how design vocabulary is used here
-- `../martin-references/skill-routing.md` — which catalog skill to load for what
-
-## 1. Establish context
-
-Detect, do not assume. Report what you found in one line each.
-
-| Question | How to answer it | If absent |
-|---|---|---|
-| One repo or several? | Look at the working directory and its siblings | Assume single repo |
-| Is there a registry? | `.claude/repos.json` | Read base branch per repo from `gh pr list --state merged --limit 8 --json baseRefName`, and say you are doing so |
-| Base branch? | Registry first, then recent merged PRs | Never trust `origin/HEAD` — it is a stale local cache and is wrong often enough to matter |
-| Spec convention? | `openspec/`, `docs/adr/`, `CONTEXT.md`, existing plan files | Write the plan as markdown in the conversation; do not invent a directory convention |
-| House rules? | `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md` | Follow what the existing code does |
-
-None of these are required. A missing registry is a fact to state, not a reason to stop.
-
-## 2. Read the request exhaustively
-
-**From an issue:**
+Run the helper before asking the model to reason about git state:
 
 ```bash
-gh issue view <N> --repo <slug> --comments
+python3 <skill-dir>/../martin-references/scripts/martin-ctl.py context
 ```
 
-Read every comment, not just the body — the actual requirement is in a comment more often than anyone admits. Follow linked issues and PRs. Note screenshots and error output.
+It reports repo topology, slug, base branch and source, current branch/head and `dirty`, plus the ignored run-state path. Then:
 
-**From a description:** treat the user's message as the body, and ask for the parts an issue would have had.
+- **Base branch:** use `repos.json` when present. If missing, accept the repo's configured default branch (`repo-default`) or ask when ambiguous. Never trust `origin/HEAD`, a directory name, or `gh`'s silent default; recent merged PRs are only corroboration, not truth.
+- If there are uncommitted changes, report them — do not stash or discard.
+- Load `../martin-references/design-principles.md` only when a structural choice is live (interface, abstraction, layer, config, dependency) or a deferral must be recorded.
+- Route intended files with `martin-ctl.py route --files <paths...>`; load the returned skills plus the compact `../martin-references/skill-routing.md` signals that apply. Do not read every skill up front.
+- Unfamiliar repo? Load `codebase-onboarding`; use `code-explorer` only when a broad search is needed.
 
-Either way, state back:
+## 1. Read the request, not the noise
 
-- the reported symptom, verbatim where wording matters
-- expected vs actual behavior
-- reproduction steps, if any
-- acceptance criteria, explicit or implied
-- which areas of the codebase are likely affected
+From an issue: `gh issue view <N> --repo <slug> --comments` — read the body and the comments that change requirements, constraints or decisions; note linked issues/PRs and error output. From prose: ask only for missing details that change the design.
 
-If the request is ambiguous on a point that changes the design, **ask now**. Do not invent requirements.
+State back briefly: symptom/expected vs actual, reproduction if any, explicit/implied acceptance criteria, affected area. If ambiguity changes the design, ask now; do not invent requirements.
 
-## 3. Trace the code
+## 2. Trace the real path and inventory reuse
 
-Read the actual execution path, top to bottom. Do not reason from file names — a file called `validator.ts` is evidence of nothing.
+Read the actual execution path top to bottom (not file names). Cite `file:line` only for findings that justify the diagnosis.
 
-State findings in the repo's own vocabulary, and cite `file:line` for every claim. A finding without a citation is a guess.
+List what already exists to reuse in the plan: helpers, shared types, constants, test fixtures/factories and conventions. If reuse is not named here, `martin-work` invents it.
 
-Route to `codebase-onboarding` or the `code-explorer` agent when the repo is unfamiliar.
+## 3. Design once, minimally
 
-## 4. Analyse the design
+Apply `design-principles.md` and `ponytail` once to the task as a whole: *does this need to exist, and what is the smallest correct change?* Run the three-question gate on any structure you propose; if no duplication exists today, do not build the abstraction. Record deferred ideas **only with a verifiable trigger**.
 
-This is the stage's real work. Apply `design-principles.md`:
+## 4. Classify the tier
 
-1. **Load the laziness gate**, first — `ponytail`. Ask the question it exists to ask of the whole work, not of pieces: *does this task need to exist at all, and what is the smallest correct change?* A feature whose value is unclear, a migration that re-shapes a table nobody queried badly, an abstraction to satisfy a diagram — all of these default to "delete", with the burden of proof on writing them.
-2. **Name what is wrong**, with evidence. "`OrderService` changes for both pricing and notification reasons — SRP, see `order.service.ts:40` and `:210`." Coupling and cohesion claims must point at the diff or the imports.
-3. **Run the gate** on anything you are tempted to introduce. Three questions, answered in writing. No answer to "what exists today that this removes?" means it does not get built.
-4. **Record what you deferred**, with the trigger that would change the answer.
+| Tier | Criteria | Default depth |
+|---|---|---|
+| `lite` | Docs, copy, styling, renames, trivial local fix; 1–2 files, <30 lines; no auth, schema, payments, deps or public contract | Short plan; focused test/check; verify only affected checks; no agents/coverage/E2E/manual unless risk appears; close optional cleanup |
+| `standard` | Normal feature or bug across a few files; behavior changes | Full plan with acceptance criteria; TDD; project gates; runtime proof only where behavior crosses HTTP/UI; one independent reviewer + triggered specialists; diff coverage if available; manual only for subjective UX |
+| `high-risk` | Auth, permissions, payments, personal data, schema/migrations, security, public contracts, architecture, multi-repo or >5 files | Full plan; strict TDD; full gates; runtime auth/data/rollback evidence; security + relevant reviewers; manual checklist where applicable; close and post-deploy confirmation mandatory |
 
-Route to `ponytail-review` and `karpathy-guidelines` for the same question applied at a lower level — across variations of the same idea, or against over-engineering vocabulary.
+An escalation discovered during implementation/verification is reported, not silently absorbed.
 
-The plan's default shape is the smallest change that satisfies the tests. Everything beyond that has to argue for itself.
+## 5. Write the compact run state
 
-## 5. Route to the catalog
+Ask `martin-ctl.py state` for the ignored path (`.claude/runs/<branch-slug>.md`; it also adds `.claude/runs/` to the repo's local exclude when needed). Write only this contract — it is the handoff between fresh sessions:
 
-Walk the routing table against what this change will touch and **name the skills you loaded**. The security trigger list is not a judgment call — if the change touches auth, user input reaching a query or path, secrets, uploads, outbound URLs, payments, or personal data, `security-and-hardening` (and `django-security` in a Django project) gets read at plan time, not at review time.
+```markdown
+# martin run — <task>
+tier: lite|standard|high-risk
+branch: <type>/<slug>
+repos: <name>=<base>@<head>
+goal: <one sentence>
+acceptance:
+- <observable result>
+reuse:
+- <helper/type/fixture at file:line>
+deferred:
+- <pattern> ; trigger: <verifiable condition>
+tasks:
+- [ ] <TDD-ordered slice (for lite: concise check/step)>
+risks: <what could break / rollback note if any>
+```
 
-## 6. Write the plan
+No other artifact directory convention is invented; if the repo already uses `openspec/` or ADRs, follow it and keep the state file as the short index.
 
-Match the repo's convention if it has one (`openspec/changes/<slug>/`, an ADR directory, a `docs/plans/` folder). If it has none, deliver the plan in the conversation — do not create a directory convention the project has not chosen.
+## 6. Present and STOP
 
-The plan states:
-
-- **Why** — the problem, tied to the request
-- **What changes** — behavior deltas, not implementation detail
-- **Design notes considered and deferred** — from step 4, each with its trigger
-- **Tasks** — in **TDD order**: the failing test before the code that satisfies it
-- **Risks** — what could break, what is hard to reverse
-
-## 7. Present and STOP
+Show a compact summary:
 
 ```text
-CONTEXT:      <repo topology, base branch and where it came from>
-INSPECTED:    <files read, with citations>
-FLOW:         <the real execution path>
-DIAGNOSIS:    <named problems with evidence>
-DEFERRED:     <patterns rejected by the gate, with triggers>
-SKILLS LOADED:<from the routing table>
-PLAN:         <TDD-ordered tasks>
-OPEN QUESTIONS:
+TIER: <lite|standard|high-risk>
+CONTEXT: <repos, base + source, proposed branch>
+DIAGNOSIS: <findings with citations>
+REUSE: <existing helpers/fixtures>
+DEFERRED: <only trigger-bearing items>
+SKILLS: <loaded from routing>
+PLAN: <ordered slices / checks>
+OPEN QUESTIONS: <or none>
 ```
 
-Then state the branch name you propose per repo, and the base each forks from, quoting where the base came from.
+Then state the branch name per repo and the base with its source. **Hard gate: wait for approval. Do not start `martin-work`.** Hand off with: start a fresh session and run `/martin-work <state-file>`.
 
-**This is a hard gate. Stop and wait for approval. Do not start `martin-work` on your own.**
+## Optional: read-only production context
 
-## Optional: production context, read-only
-
-Only when the design genuinely depends on real data shape or volume.
-
-Credentials come from the project's `.env`. Never inline a connection string into a skill, a script, or a commit.
-
-**`SELECT` only.** Never `INSERT`, `UPDATE`, `DELETE`, `ALTER`, `DROP`, `TRUNCATE`, `CREATE` or `GRANT` against a production host. Make it a guarantee rather than an intention by connecting through `PGOPTIONS='-c default_transaction_read_only=on'`, so a write fails at the server instead of relying on your discipline. Always `LIMIT` exploratory queries.
-
-If a write would genuinely help, say so and let the user run it.
+Only when the design genuinely depends on real data shape/volume. Credentials come from `.env` and are never written into skills, reports or commits. **`SELECT` only** — no writes/DDL/grants. Make it enforced: `PGOPTIONS='-c default_transaction_read_only=on'` — and always `LIMIT` exploratory queries. If a write would help, say so and let the user run it.

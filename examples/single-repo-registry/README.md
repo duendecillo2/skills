@@ -11,7 +11,7 @@ cp examples/multi-repo-registry/verify.sh            <project>/.claude/verify.sh
 ./.claude/verify.sh
 ```
 
-The driver is the same file as the multi-repo one — it handles a registry with a single entry unchanged, so it lives in one place rather than being copied here to drift.
+The driver is the same file as the multi-repo one — it handles a single-repo registry (registry at the repo root) and a multi-repo workspace, keeps full logs under `/tmp/martin-verify/`, prints compact PASS/FAIL/SKIP, and fails if a gate mutates the tree.
 
 ## Why bother with one repo
 

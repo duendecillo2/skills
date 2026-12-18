@@ -1,9 +1,9 @@
 {
-  "_README": "Template registry for the afrus-* workflow skills. Copy to <workspace>/.claude/repos.json and replace with your own repos. The point is that base branches and verify commands are DATA, not instructions a model has to remember - prose checklists get partially executed, a registry does not.",
+  "_README": "Template registry for the martin-* workflow skills. Copy to <workspace>/.claude/repos.json and replace with your own repos. The point is that base branches and verify commands are DATA, not instructions a model has to remember - prose checklists get partially executed, a registry does not.",
 
   "_schema": {
     "slug": "GitHub owner/repo. The directory name is NOT always the repo name - gh needs the slug.",
-    "base": "branch to fork from and target PRs at. Verify with: gh pr list --state merged --json baseRefName",
+    "base": "branch to fork from and target PRs at. Prefer repo config/default; if ambiguous ask. Recent merged PRs are only corroboration.",
     "stack": "free-form tag: nest | vue | nuxt | react | go | config | ...",
     "install": "install command, respecting whichever package manager the repo enforces",
     "verify": "ordered gate commands. null means the gate genuinely does not exist here - the driver reports it as SKIP rather than pretending it passed",
@@ -14,7 +14,7 @@
 
   "_base_rule": {
     "rule": "Base branch usually follows the GitHub org: <org-a>/* -> master-backup, <org-b>/* -> main.",
-    "apply_to_new_repos": "Default a new repo by org using the rule, then confirm against `gh pr list --state merged --json baseRefName`.",
+    "apply_to_new_repos": "Default a new repo by org using the rule, then confirm from repo configuration; recent merged PRs are only corroboration.",
     "<org-a>": "master-backup",
     "<org-b>": "main",
     "exceptions": {

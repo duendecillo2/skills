@@ -25,9 +25,6 @@ jobs:
       - name: Installer dry run
         run: ./install.sh --dry-run --claude
 
-      - name: Installer dry run, opt-in collection
-        run: ./install.sh --dry-run --claude afrus
-
       # Every shipped profile has to resolve: a typo in a layer exits 2 here
       # instead of silently installing less than intended.
       - name: Installer dry run, every profile

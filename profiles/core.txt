@@ -31,6 +31,7 @@ codebase-onboarding
 coding-standards
 ci-cd-and-automation
 shipping-and-launch
+production-audit
 docker-patterns
 observability-and-instrumentation
 canary-watch
@@ -38,7 +39,7 @@ performance-optimization
 ck
 find-skills
 
-# Review agents every stack gets. martin-pr dispatches these.
+# Review agents every stack gets. martin-verify dispatches these.
 agent:code-reviewer
 agent:security-reviewer
 agent:database-reviewer
