@@ -357,7 +357,7 @@ No answer to (1) means write the line instead. Rejected ideas are recorded only 
 
 Each run uses one ignored handoff file — `.claude/runs/<target-branch-slug>.md` — capped at ~60–80 lines, with `tier`, `target_branch`, one `repo: <name> base=<base> initial=<sha>` line per repo (base is per repo), acceptance criteria, relevant reuse inventory, trigger-bearing deferrals, TDD slices and machine-readable certification lines. Full logs/diffs stay under `/tmp/martin-verify/<branch-slug>/`. Each stage starts in a fresh session reading that state + the diff, so prior exploration, logs and chat are not re-read at every step.
 
-The Rust helper [`tools/martin-ctl`](tools/martin-ctl) (built at install time to `skills/martin/martin-references/scripts/martin-ctl`) removes mechanical work from the model:
+The Rust helper [`tools/martin-ctl`](tools/martin-ctl/README.md) (built at install time to `skills/martin/martin-references/scripts/martin-ctl`) removes mechanical work from the model:
 
 ```bash
 .../martin-references/scripts/martin-ctl context --root <workspace>
