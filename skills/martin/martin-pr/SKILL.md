@@ -22,21 +22,24 @@ Run the deterministic pre-PR check with the state file path:
 python3 <skill-dir>/../martin-references/scripts/martin-ctl.py pre-pr --state <state-file>
 ```
 
-It verifies, per repo: clean working tree, `HEAD` matches the `VERIFIED_AT <repo>=<sha>` line in the state file, `git fetch` succeeds, and the base branch (`origin/<base>`) has not advanced over touched files. It reports `base_drift=none|disjoint|overlap|...`.
+It validates per repo: clean working tree, `CODE_VERIFIED_AT` and `VERIFIED_AT` ownership by the helper, `HEAD` equals `VERIFIED_AT`, any gap between `CODE_VERIFIED_AT..VERIFIED_AT` is docs-only, tier coherence against actual changed paths, `git fetch`, and **real base mergeability** (`git merge-tree --write-tree`, not just file overlap). It reports `base_drift=none|mergeable|conflict|...`, `base_warning=...`, `cert=ok|docs-only|...`, and `tier=...(ok|mismatch-...)`.
 
-- `pre_pr=BLOCKED` (dirty tree, missing/mismatched `VERIFIED_AT`, fetch failure, `overlap` drift, unrelated history, missing base ref): **stop and send the change back to `martin-verify`** (or resolve the user's dirty tree first). Do not run gates or reviews here, and do not push.
-- `base_drift=disjoint`: base advanced only in files this change does not touch — note it in the PR and continue. `overlap`: rebase onto the base and return to `martin-verify` (new SHA needs certification).
-- No verification report? Stop — `martin-verify` must run first.
+- `pre_pr=BLOCKED` (dirty tree, `code-changed-after-verify`, missing/mismatched `VERIFIED_AT`/`CODE_VERIFIED_AT`, `tier mismatch`, fetch failure, `base_drift=conflict`/unrelated history/missing base ref): **stop and send the change back to `martin-verify`** (or fix the dirty tree first). Do not run gates or reviews here, and do not push.
+- `base_drift=none|mergeable`: continue; if `mergeable`, note `base_drift=mergeable` and any `base_warning` (lockfile/shared contract/base touched) in the PR — semantic compatibility is checked by the PR's CI. `conflict`: rebase onto the new base and return to `martin-verify`; the old SHA certification is no longer valid.
+- `tier mismatch`: update the tier in the state to the required tier (often `high-risk`), tell the user, and re-run verification/evidence for that tier before returning here.
+- `cert=docs-only` is valid: docs-only commits were certified by `martin-ctl.py certify`; no gates need re-running. No verification report or hand-written `VERIFIED_AT`? Stop — `martin-verify` must produce it first.
 
-Base branch comes from the registry/state; if it was derived from an ambiguous source, confirm with the user before pushing. Never rely on `gh`'s default (`origin/HEAD`).
+Base branch comes from the registry/state per repo; if ambiguous, confirm with the user before pushing. Never rely on `gh`'s default (`origin/HEAD`).
 
 ## 2. GATE — ask before pushing
 
-Show the user per repo: branch name, base branch and source, commit list, diffstat, and the `pre_pr=ok` result. **Ask permission to push. Wait for an explicit yes.**
+Show the user per repo: branch name, base branch and source, commit list, diffstat, `base_drift`/`base_warning`, and the `pre_pr=ok` result. **Ask permission to push. Wait for an explicit yes.**
 
 ```bash
 git -C <dir> push -u origin <branch>
 ```
+
+Idempotence: if `pushed_sha <repo>=<sha>` in the state already matches `HEAD`, or `git ls-remote --heads origin <branch>` shows the same SHA, skip the push instead of asking/re-pushing. After a successful push record `pushed_sha <repo>=<sha>` in the state (one compact line).
 
 ## 3. GATE — ask before opening the PR
 
@@ -46,7 +49,9 @@ Draft the full PR body from the state's verification evidence and show it first.
 gh pr create --repo <slug> --base <base> --title "<title>" --body "<body>"
 ```
 
-Never use `gh`'s default base. Cross-link sibling PRs in multi-repo changes after all URLs exist ("Backend counterpart: <url>").
+- Idempotence: if `pr_url <repo>=<url>` is already in the state, or `gh pr list --head <branch> --repo <slug>` finds an open PR, report/update that PR instead of creating a duplicate and do not ask for PR-creation approval again. After creation record `pr_url <repo>=<url>` in the state.
+- Never use `gh`'s default base.
+- **Multi-repo:** before creating anything, state the publication plan explicitly in Gate 2: the PRs for repos A and B will be opened, then `gh pr edit` will cross-link them once every URL exists (e.g. "Backend counterpart: <url>"). If one PR exists already, reuse its URL and still edit the sibling.
 
 ## 4. PR body (keep compact; use verified evidence only)
 
@@ -70,7 +75,7 @@ Never use `gh`'s default base. Cross-link sibling PRs in multi-repo changes afte
 <or "none">
 ```
 
-Add screenshots for frontend changes and a **Risks / rollback** section for anything hard to reverse (migrations, backfills, config, auth/payments). Follow the repo's PR template where it exists.
+Add screenshots for frontend changes and a **Risks / rollback** section for anything hard to reverse (migrations, backfills, config, auth/payments). For `high-risk`, include the mandatory **Observability / rollback** line from `martin-verify`: what log/metric/endpoint to watch after merge and how to revert. Follow the repo's PR template where it exists.
 
 ## 5. Never auto-create a PR
 

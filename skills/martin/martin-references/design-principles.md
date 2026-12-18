@@ -4,11 +4,11 @@ Shared by `martin-plan`, `martin-work` and `martin-verify`. Use only when a stru
 
 ## Three-question gate (answer all three in writing)
 
-1. **What exists today that this removes?** Cite `file:line` and a count. "Three call sites duplicate this validation: `a.ts:40`, `b.ts:112`, `c.ts:88`."
+1. **What existing code does this replace, or what duplication does it remove?** Cite `file:line` and a count. "Three call sites duplicate this validation: `a.ts:40`, `b.ts:112`, `c.ts:88`."
 2. **What concrete failure breaks if I don't?** "A fourth caller is in the approved plan" is concrete. "We might need it later" is not.
 3. **What does the reader pay?** One more indirection to follow, one more file to open, one more name to learn.
 
-If (1) is empty, stop — write the duplicated line and record the idea with its trigger. **Rule of three:** two occurrences are a coincidence; extract when the third pays for it. Prefer the project's existing helpers/types/fixtures (use the plan's reuse inventory), then the standard library or framework, then native features, and only then a new dependency.
+If (1) is empty, stop — write the line and record the idea with its trigger only if there is a real deferred decision. **Rule of three:** two occurrences are a coincidence; extract when the third pays for it. Prefer the project's existing helpers/types/fixtures (use the plan's reuse inventory), then the standard library or framework, then native features, and only then a new dependency.
 
 ## Fast diagnostic lens
 

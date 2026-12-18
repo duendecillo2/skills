@@ -43,7 +43,7 @@ State back briefly: symptom/expected vs actual, reproduction if any, explicit/im
 
 Read the actual execution path top to bottom (not file names). Cite `file:line` only for findings that justify the diagnosis.
 
-List what already exists to reuse in the plan: helpers, shared types, constants, test fixtures/factories and conventions. If reuse is not named here, `martin-work` invents it.
+Name the existing elements that constrain the implementation: relevant helpers, shared types, contracts, test fixtures/factories and conventions. Do not inventory unrelated symbols — `martin-work` must search for reuse before creating a new abstraction.
 
 ## 3. Design once, minimally
 
@@ -53,26 +53,28 @@ Apply `design-principles.md` and `ponytail` once to the task as a whole: *does t
 
 | Tier | Criteria | Default depth |
 |---|---|---|
-| `lite` | Docs, copy, styling, renames, trivial local fix; 1–2 files, <30 lines; no auth, schema, payments, deps or public contract | Short plan; focused test/check; verify only affected checks; no agents/coverage/E2E/manual unless risk appears; durable docs only if real trigger |
-| `standard` | Normal feature or bug across a few files; behavior changes | Full plan with acceptance criteria; TDD; project gates; runtime proof only where behavior crosses HTTP/UI; one independent reviewer + triggered specialists; diff coverage if available; manual only for subjective UX |
-| `high-risk` | Auth, permissions, payments, personal data, schema/migrations, security, public contracts, architecture, multi-repo or >5 files | Full plan; strict TDD; full gates; runtime auth/data/rollback evidence; security + relevant reviewers; manual checklist where applicable; ADR/rollback notes in verify; post-deploy checks outside this workflow |
+| `high-risk` | **Direct triggers:** auth, permissions, payments, PII, security, schema/migrations, public contracts, architecture changes, multi-repo | Full plan; strict TDD; all mandatory gates; runtime auth/data/rollback evidence; security + risk-domain reviewers; manual checklist where applicable; observability/rollback line + ADR/decision notes in verify |
+| `standard` | Normal feature/bug across a few files; behavior changes | Full plan with acceptance criteria; TDD; mandatory gates; runtime proof only where behavior crosses HTTP/UI; one independent reviewer + specialists only for actual risk triggers; diff coverage if available; manual only for subjective UX |
+| `lite` | Docs, copy, styling, renames, trivial local fix; no high-risk trigger; small scope | Short plan; focused test/check; mandatory gates; no optional coverage/E2E/reviewers/manual unless risk appears; durable docs only if real trigger |
+
+File count and line count (`>5 files`, `>30 lines`) are **reevaluation signals**, not automatic tiers: a rename across 8 files is still low-risk; an auth bug in 1 file is high-risk. Update the tier (and tell the user) if a new trigger appears later.
 
 An escalation discovered during implementation/verification is reported, not silently absorbed.
 
 ## 5. Write the compact run state
 
-Ask `martin-ctl.py state` for the ignored path (`.claude/runs/<branch-slug>.md`; it also adds `.claude/runs/` to the repo's local exclude when needed). Write only this contract — it is the handoff between fresh sessions:
+Pick `target_branch` first (`fix/<ref>-<slug>` or `feat/<ref>-<slug>`), then ask `martin-ctl.py state --branch <target_branch>` for the ignored path `.claude/runs/<target-branch-with-__>.md` (it also adds `.claude/runs/` to the repo's local exclude). Write only this compact contract — cap **~60–80 lines**, never paste logs, diffs or full outputs (those live under `/tmp/martin-verify/<branch-slug>/`):
 
 ```markdown
 # martin run — <task>
 tier: lite|standard|high-risk
-branch: <type>/<slug>
-repos: <name>=<base>@<head>
+target_branch: fix/<ref>-<slug>
+repo: <name> base=<base> initial=<short-sha>   # one line per repo; base is per repo
 goal: <one sentence>
 acceptance:
 - <observable result>
 reuse:
-- <helper/type/fixture at file:line>
+- <relevant helper/type/contract/fixture at file:line>
 deferred:
 - <pattern> ; trigger: <verifiable condition>
 tasks:
@@ -80,7 +82,7 @@ tasks:
 risks: <what could break / rollback note if any>
 ```
 
-No other artifact directory convention is invented; if the repo already uses `openspec/` or ADRs, follow it and keep the state file as the short index.
+No other artifact directory convention is invented; if the repo already uses `openspec/` or ADRs, follow it and keep the state file as the short index. `initial` is the base HEAD at plan time; `martin-work` creates `target_branch` from the fresh base in a later session.
 
 ## 6. Present and STOP
 

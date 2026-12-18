@@ -4,13 +4,16 @@ Shared by `martin-plan`, `martin-work` and `martin-verify`. Load a listed skill 
 
 ## Deterministic path routing
 
-For a diff, run the helper (relative to the installed skill directory: `../martin-references/scripts/martin-ctl.py route`; fall back to `python3` if not executable):
+Run the helper (relative to the installed skill directory: `../martin-references/scripts/martin-ctl.py route`; fall back to `python3` if not executable):
 
 ```bash
-python3 ../martin-references/scripts/martin-ctl.py route --root <workspace>
+# plan/work: planned files before editing
+python3 ../martin-references/scripts/martin-ctl.py route --root <workspace> --files <path ...>
+# verify: actual diff, to catch an unplanned risk path
+python3 ../martin-references/scripts/martin-ctl.py route --root <workspace> --diff
 ```
 
-It maps changed files and diff signals to skills and reviewers using glob rules — load those skills. In `martin-plan`, pass the intended files with `--files <path ...>`. It does not replace judgment; if a path is unknown, use the compact signals below.
+It maps files and diff signals to skills and reviewer triggers using glob rules — load those skills. It does not replace judgment; if a path is unknown, use the compact signals below. `--files` and `--diff` are separate on purpose: before editing there is no diff yet, while verification must inspect the real changed files.
 
 | Signal | Load |
 |---|---|
@@ -20,7 +23,7 @@ It maps changed files and diff signals to skills and reviewers using glob rules 
 | Work spans several files or slices | `incremental-implementation` |
 | Before planning structure, or adding an abstraction | `ponytail` (semantic gate; not a per-green-point ritual) |
 | Before claiming completion | `verification-before-completion` |
-| Diff-level simplification review | `ponytail-review` (in `martin-verify` only) |
+| Diff-level simplification review | `ponytail-review` (merged into `code-reviewer` for standard; separate pass only for high-risk) |
 | Review feedback received | `receiving-code-review` |
 | Branching, commits, releases | `git-workflow-and-versioning` |
 | Decision shapes architecture/data/contract | `architecture-decision-records` |
@@ -55,15 +58,15 @@ Load `security-and-hardening`, plus `auth-implementation-patterns` when authenti
 
 ## Reviewers
 
-Review agents are conditional on **tier** and **triggers**, not a fixed fleet:
+Reviewers are conditional on **tier** and **actual risk domains**, not a fixed fleet. One diff-read per pass:
 
-- `lite`: none unless a new risk trigger appears; if it does, report it and escalate.
-- `standard`: one independent `code-reviewer` + just the specialists the diff triggers from the routing output (`security-reviewer`, `database-reviewer`, `<lang>-reviewer`, `pr-test-analyzer` only for new branching logic or ≥40 production lines, `silent-failure-hunter` for new swallowed failures).
-- `high-risk`: `code-reviewer`, `security-reviewer`, the relevant language/framework/database reviewers, and `pr-test-analyzer`.
+- `lite`: none unless a new risk trigger appears; if it does, report it and escalate the tier.
+- `standard`: one independent `code-reviewer` with the minimalism questions folded into the same pass (correctness/regressions, acceptance criteria, missing tests, unnecessary complexity/abstractions, scope violations). Add a specialist only for an actual risk domain present: `security-reviewer` (auth/secrets/input/payments/PII), `database-reviewer` (SQL/schema/migrations), `<lang>-reviewer` (non-trivial stack behavior), `pr-test-analyzer` (new complex branching or coverage gap — complexity, not a line threshold), `silent-failure-hunter` (new swallowed failures).
+- `high-risk`: independent `code-reviewer` + separate `ponytail-review` pass + specialists for the domains actually touched (security is mandatory when security triggers apply; database only when data/SQL/migrations are touched).
 
-Agents install only for Claude Code and OpenCode. Codex/Copilot use the fallback skills: `code-review-and-quality`, `security-and-hardening`, `supabase-postgres-best-practices` + `database-migrations`, `<lang>-patterns` (`python-patterns`, `react-patterns`, `vue-patterns`, `django-patterns`, `golang-patterns`, `rust-patterns`, `java-coding-standards`), `test-driven-development`, `error-handling`, `api-design`, `performance-optimization`, `ponytail-review`. Say which path you took. Other useful agents: `code-explorer`, `build-error-resolver`, `refactor-cleaner`, `e2e-runner`, `architect`.
+Agents install only for Claude Code and OpenCode. Codex/Copilot use fallback skills: `code-review-and-quality`, `security-and-hardening`, `supabase-postgres-best-practices` + `database-migrations`, `<lang>-patterns` (`python-patterns`, `react-patterns`, `vue-patterns`, `django-patterns`, `golang-patterns`, `rust-patterns`, `java-coding-standards`), `test-driven-development`, `error-handling`, `api-design`, `performance-optimization`, `ponytail-review`. Say which path you took. Other useful agents: `code-explorer`, `build-error-resolver`, `refactor-cleaner`, `e2e-runner`, `architect`.
 
-Pass reviewers only the plan/acceptance criteria, the `git diff -U5` and touched tests — never the previous conversation. Findings must be `SEVERITY | FILE:LINE | PROBLEM | WHY | FIX`.
+Pass reviewers only acceptance criteria + `git diff -U5` + touched tests — never prior conversation. Findings format: `SEVERITY | FILE:LINE | PROBLEM | WHY | FIX`.
 
 ## When a signal fires but the skill will not help
 
