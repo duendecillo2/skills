@@ -12,12 +12,12 @@ description: >
 
 Stage 2 of 4. Implement an **already approved** plan. Start from a fresh session and read `.claude/runs/<branch>.md` (the state file) + only the files it names. If no approved plan/state exists, stop and run `martin-plan`.
 
-Helper: `../martin-references/scripts/martin-ctl.py`.
+Helper: `../martin-references/scripts/martin-ctl` (Rust binary built by `install.sh`).
 
 ## 1. Establish branches deterministically
 
 ```bash
-python3 <skill-dir>/../martin-references/scripts/martin-ctl.py pre-work --state <state-file>
+<skill-dir>/../martin-references/scripts/martin-ctl pre-work --state <state-file>
 ```
 
 `pre-work` reads `target_branch` and each repo's `base`/`initial` from the state, refuses a dirty tree, fetches the base, and creates/checks out `target_branch` from the fresh base in every repo. Never stash, discard, force-push or rewrite history. If it blocks, report the exact reason and stop.
@@ -28,7 +28,7 @@ python3 <skill-dir>/../martin-references/scripts/martin-ctl.py pre-work --state 
 
 ## 2. Load stack skills once
 
-Run `martin-ctl.py route --files <planned files...>` (or `--root <workspace>`) and load the listed skills with `../martin-references/skill-routing.md` before editing. State which skills you loaded; if a routed skill does not help, say so in one line and skip it. Re-check security triggers before touching auth, secrets, uploads, outbound URLs, payments or personal data (`security-and-hardening`, `auth-implementation-patterns` when applicable).
+Run `martin-ctl route --files <planned files...>` (or `--root <workspace>`) and load the listed skills with `../martin-references/skill-routing.md` before editing. State which skills you loaded; if a routed skill does not help, say so in one line and skip it. Re-check security triggers before touching auth, secrets, uploads, outbound URLs, payments or personal data (`security-and-hardening`, `auth-implementation-patterns` when applicable).
 
 ## 3. Implement by slice, test-first
 

@@ -15,14 +15,14 @@ Stage 1 of 4: `martin-plan` → `martin-work` → `martin-verify` → `martin-pr
 
 Produce the smallest approved plan that lets a fresh session implement without redoing discovery. **Write no implementation code.**
 
-Helper: `../martin-references/scripts/martin-ctl.py` (relative to this skill's directory; run with `python3`).
+Helper: `../martin-references/scripts/martin-ctl` (Rust binary built by `install.sh`; path relative to this skill's directory).
 
 ## 0. Gather deterministic context first
 
 Run the helper before asking the model to reason about git state:
 
 ```bash
-python3 <skill-dir>/../martin-references/scripts/martin-ctl.py context
+<skill-dir>/../martin-references/scripts/martin-ctl context
 ```
 
 It reports repo topology, slug, base branch and source, current branch/head and `dirty`, plus the ignored run-state path. Then:
@@ -30,7 +30,7 @@ It reports repo topology, slug, base branch and source, current branch/head and 
 - **Base branch:** use `repos.json` when present. If missing, accept the repo's configured default branch (`repo-default`) or ask when ambiguous. Never trust `origin/HEAD`, a directory name, or `gh`'s silent default; recent merged PRs are only corroboration, not truth.
 - If there are uncommitted changes, report them — do not stash or discard.
 - Load `../martin-references/design-principles.md` only when a structural choice is live (interface, abstraction, layer, config, dependency) or a deferral must be recorded.
-- Route intended files with `martin-ctl.py route --files <paths...>`; load the returned skills plus the compact `../martin-references/skill-routing.md` signals that apply. Do not read every skill up front.
+- Route intended files with `martin-ctl route --files <paths...>`; load the returned skills plus the compact `../martin-references/skill-routing.md` signals that apply. Do not read every skill up front.
 - Unfamiliar repo? Load `codebase-onboarding`; use `code-explorer` only when a broad search is needed.
 
 ## 1. Read the request, not the noise
@@ -63,7 +63,7 @@ An escalation discovered during implementation/verification is reported, not sil
 
 ## 5. Write the compact run state
 
-Pick `target_branch` first (`fix/<ref>-<slug>` or `feat/<ref>-<slug>`), then ask `martin-ctl.py state --branch <target_branch>` for the ignored path `.claude/runs/<target-branch-with-__>.md` (it also adds `.claude/runs/` to the repo's local exclude). Write only this compact contract — cap **~60–80 lines**, never paste logs, diffs or full outputs (those live under `/tmp/martin-verify/<branch-slug>/`):
+Pick `target_branch` first (`fix/<ref>-<slug>` or `feat/<ref>-<slug>`), then ask `martin-ctl state --branch <target_branch>` for the ignored path `.claude/runs/<target-branch-with-__>.md` (it also adds `.claude/runs/` to the repo's local exclude). Write only this compact contract — cap **~60–80 lines**, never paste logs, diffs or full outputs (those live under `/tmp/martin-verify/<branch-slug>/`):
 
 ```markdown
 # martin run — <task>

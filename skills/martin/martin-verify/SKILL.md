@@ -15,16 +15,16 @@ description: >
 
 Stage 3 of 4. This is the **single owner** of gates, coverage, review and durable-decision documentation. There is no fifth close stage: durable decisions are committed here so they enter the same PR. `martin-pr` publishes the certified state and re-runs none of it. **Never report a gate as passing unless it actually ran in this session after the last edit.**
 
-Helper: `../martin-references/scripts/martin-ctl.py`. Start from the run-state file `.claude/runs/<target-branch-slug>.md` in a fresh session; read only that file, the diff and files needed for failures.
+Helper: `../martin-references/scripts/martin-ctl` (Rust binary built by `install.sh`). Start from the run-state file `.claude/runs/<target-branch-slug>.md` in a fresh session; read only that file, the diff and files needed for failures.
 
 ## 0. Establish state and tier
 
 ```bash
-python3 <skill-dir>/../martin-references/scripts/martin-ctl.py context --root <workspace>
+<skill-dir>/../martin-references/scripts/martin-ctl context --root <workspace>
 ```
 
 - Confirm each repo is clean/committed (`dirty=no`); if dirty, stop and ask. Read `tier`, `target_branch` and per-repo base from the state.
-- Re-check actual changed paths before review: `martin-ctl.py route --diff --root <workspace>`. If the diff unexpectedly touches auth/security/migrations/payments/PII/contracts or another high-risk trigger that is not reflected in the tier, update the state tier and tell the user before continuing (`lite`/`standard` must not certify a high-risk diff).
+- Re-check actual changed paths before review: `martin-ctl route --diff --root <workspace>`. If the diff unexpectedly touches auth/security/migrations/payments/PII/contracts or another high-risk trigger that is not reflected in the tier, update the state tier and tell the user before continuing (`lite`/`standard` must not certify a high-risk diff).
 
 ## 1. Gates — authoritative, deterministic, compact
 
@@ -33,7 +33,7 @@ Authority: **CI defines the required merge checks; `.claude/verify.sh` / `.claud
 Run the deterministic gate runner; it writes the certification lines for you:
 
 ```bash
-python3 <skill-dir>/../martin-references/scripts/martin-ctl.py verify --state <state-file>
+<skill-dir>/../martin-references/scripts/martin-ctl verify --state <state-file>
 ```
 
 It runs each repo's gates in order (`build → test → lint`; `--coverage` adds the registry coverage command), keeps full logs in `/tmp/martin-verify/<branch-slug>/<repo>/`, prints only PASS/FAIL/SKIP and failure tails, and checks `git status --porcelain` after each gate. **Never hand-write `CODE_VERIFIED_AT`, `VERIFIED_AT` or `VERIFY` lines** — only this helper owns them.
@@ -56,6 +56,17 @@ Traps the helper checks (keep them in mind when configuring the registry or read
 - Bare `vitest`/`jest` watch mode hangs in a non-tty — use `vitest run` / `jest --ci`.
 - A missing linter is `SKIP`; no tests means build/typecheck is the only automated gate; no automated gate means `NOT_RUN`/manual evidence, never “all passed”.
 - `.claude/repos.json` is the source of commands; if absent, the helper falls back to `.claude/verify.sh` or `package.json` scripts (`build`, `test`, `lint`). Add a registry for traps/exceptions.
+
+### Deterministic parallel execution — use every core with xargs
+
+Independent, deterministic work should fan out across CPU cores with `xargs`:
+
+```bash
+JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 4)
+find <paths> -print0 | xargs -0 -n1 -P "$JOBS" <command>
+```
+
+Keep per-item logs (no interleaved stdout) and fail if any item fails. Do **not** parallelize ordered gates inside one repo (`build → test → lint` are sequential), commands sharing a database/service/port/fixture, or writers to the same files. Use NUL-delimited lists (`-print0` / `-0`) and quote paths. Multi-repo verification can run independent repos in parallel; single-repo checks run sequentially.
 
 ## 2. Runtime evidence — only the affected surface
 
@@ -91,28 +102,28 @@ Re-check stage-1 diagnosis: did the change solve the named problem and avoid def
 - **`standard`:** one independent `code-reviewer` over `git diff <base>...HEAD -U5` + acceptance criteria, with the minimalism/ponytail questions **folded into the same review** (no separate `ponytail-review` invocation): correctness/regressions, acceptance criteria, missing tests, unnecessary complexity/abstractions, scope violations. Add a specialist only for an actual risk domain present in the diff (`security-reviewer` for auth/secrets/input/payments/PII; `database-reviewer` for SQL/schema/migrations; language/framework reviewer for non-trivial stack behavior; `pr-test-analyzer` for new complex branching or a coverage gap — not a line-count threshold).
 - **`high-risk`:** `code-reviewer` plus a separate `ponytail-review` pass, plus the specialists for the risk domains actually touched (auth does not automatically need a database reviewer). `security-reviewer` is mandatory when security triggers apply.
 
-1. Run `martin-ctl.py route --diff` for the actual files/risk triggers.
+1. Run `martin-ctl route --diff` for the actual files/risk triggers.
 2. Agents exist only for Claude Code/OpenCode; elsewhere fall back to the skills in `../martin-references/skill-routing.md` and say which path you took.
 3. Give reviewers **only acceptance criteria + `diff -U5` + touched tests**, never prior conversation history. Require terse findings: `SEVERITY | FILE:LINE | PROBLEM | WHY | FIX`.
 4. Apply the design lens yourself from `../martin-references/design-principles.md` (replace/duplicate question, speculative structures, plan deviations).
 
-**Fix loop (bounded):** fix `CRITICAL`/`HIGH`, commit with explicit paths (`git add <path>...`, never `git add -A`/`.`), then re-run the affected gates and runtime test. Run `martin-ctl.py verify` again after any code change so the certified SHA is the new code. Keep `MEDIUM`/`LOW` in `FINDINGS`. If the same failure repeats twice or a design flaw appears, stop and escalate to `martin-plan`/the user — no infinite loop.
+**Fix loop (bounded):** fix `CRITICAL`/`HIGH`, commit with explicit paths (`git add <path>...`, never `git add -A`/`.`), then re-run the affected gates and runtime test. Run `martin-ctl verify` again after any code change so the certified SHA is the new code. Keep `MEDIUM`/`LOW` in `FINDINGS`. If the same failure repeats twice or a design flaw appears, stop and escalate to `martin-plan`/the user — no infinite loop.
 
 ## 5. Durable decisions in the same change (replaces any close phase)
 
 Documentation that matters belongs in the PR, not a post-merge ritual. Keep it trigger-driven and terse; no empty ADRs, changelogs or debt entries.
 
 - For each `Deferred:` item with a **verifiable trigger**:
-  - local rule → one-line comment at the code site: `// Deferred: <what> until <trigger>`. This is a code edit: make it **before** the final `martin-ctl.py verify` run.
+  - local rule → one-line comment at the code site: `// Deferred: <what> until <trigger>`. This is a code edit: make it **before** the final `martin-ctl verify` run.
   - architecture/data/public-contract/security-boundary decision → ADR via `architecture-decision-records` in the repo's existing ADR convention (create a directory only if the project already uses one).
   - project-wide habit/preference → existing project memory (`ck`) only if already in use.
   - No trigger → drop it.
 - Carry `MEDIUM`/`LOW` findings and related bugs into `FINDINGS` for the PR; track or explicitly accept them.
 - For `high-risk`, include a mandatory **Observability / rollback** line: what log/metric/endpoint to watch after merge and how to revert. Put rollback/observability notes in the state and PR body.
 - Capture at most one real reusable lesson in the project's existing memory/doc convention; `"nothing worth recording"` is valid. Never force lessons.
-- **Code vs docs commits:** after the final code/documentation-with-code edits, run `martin-ctl.py verify` on the final code commit (`CODE_VERIFIED_AT`). A later **docs-only** commit (only `*.md` or `docs/`) may be certified without re-running gates:
+- **Code vs docs commits:** after the final code/documentation-with-code edits, run `martin-ctl verify` on the final code commit (`CODE_VERIFIED_AT`). A later **docs-only** commit (only `*.md` or `docs/`) may be certified without re-running gates:
   ```bash
-  python3 <skill-dir>/../martin-references/scripts/martin-ctl.py certify --state <state-file>
+  <skill-dir>/../martin-references/scripts/martin-ctl certify --state <state-file>
   ```
   `certify` verifies that `CODE_VERIFIED_AT..HEAD` changes only docs and advances `VERIFIED_AT`; any code/config/generated/test change is blocked and requires `verify` again. `VERIFIED_AT` must always equal the final commit `martin-pr` pushes.
 - Verification proves local/test behavior only. Do not claim deployment or production confirmation; deployment, rollback execution and post-deploy observation belong to CI/deploy tooling.

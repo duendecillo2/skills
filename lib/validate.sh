@@ -16,6 +16,10 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export LC_ALL=C
+if ! command -v cargo >/dev/null 2>&1 && [ -f "$HOME/.cargo/env" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.cargo/env"
+fi
 
 red=$'\033[31m'; grn=$'\033[32m'; yel=$'\033[33m'; dim=$'\033[2m'; bold=$'\033[1m'; off=$'\033[0m'
 QUIET=0; [ "${1:-}" = "--quiet" ] && QUIET=1
@@ -31,20 +35,25 @@ head_ "syntax"
 if bash -n install.sh 2>/dev/null; then pass "install.sh parses"; else fail "install.sh has a syntax error"; fi
 if bash -n lib/validate.sh 2>/dev/null; then pass "lib/validate.sh parses"; else fail "lib/validate.sh has a syntax error"; fi
 if bash -n examples/multi-repo-registry/verify.sh 2>/dev/null; then pass "verify.sh template parses"; else fail "verify.sh template has a syntax error"; fi
+if bash -n lib/build-martin-ctl.sh 2>/dev/null; then pass "lib/build-martin-ctl.sh parses"; else fail "lib/build-martin-ctl.sh has a syntax error"; fi
 if command -v python3 >/dev/null 2>&1; then
   if python3 -m py_compile lib/to-opencode-agent.py 2>/dev/null; then
     pass "lib/to-opencode-agent.py compiles"
   else
     fail "lib/to-opencode-agent.py does not compile"
   fi
-  if python3 -m py_compile skills/martin/martin-references/scripts/martin-ctl.py 2>/dev/null; then
-    pass "martin-ctl.py compiles"
-  else
-    fail "martin-ctl.py does not compile"
-  fi
-  rm -rf lib/__pycache__ skills/martin/martin-references/scripts/__pycache__
+  rm -rf lib/__pycache__
 else
   skip "python3 not installed - converter not checked"
+fi
+if command -v cargo >/dev/null 2>&1; then
+  if cargo check --quiet --manifest-path tools/martin-ctl/Cargo.toml 2>/dev/null; then
+    pass "tools/martin-ctl (Rust) compiles"
+  else
+    fail "tools/martin-ctl (Rust) does not compile"
+  fi
+else
+  skip "cargo not installed - martin-ctl not checked"
 fi
 
 # --- frontmatter -------------------------------------------------------------

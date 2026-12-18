@@ -4,13 +4,13 @@ Shared by `martin-plan`, `martin-work` and `martin-verify`. Load a listed skill 
 
 ## Deterministic path routing
 
-Run the helper (relative to the installed skill directory: `../martin-references/scripts/martin-ctl.py route`; fall back to `python3` if not executable):
+Run the Rust helper (relative to the installed skill directory: `../martin-references/scripts/martin-ctl`):
 
 ```bash
 # plan/work: planned files before editing
-python3 ../martin-references/scripts/martin-ctl.py route --root <workspace> --files <path ...>
+../martin-references/scripts/martin-ctl route --root <workspace> --files <path ...>
 # verify: actual diff, to catch an unplanned risk path
-python3 ../martin-references/scripts/martin-ctl.py route --root <workspace> --diff
+../martin-references/scripts/martin-ctl route --root <workspace> --diff
 ```
 
 It maps files and diff signals to skills and reviewer triggers using glob rules — load those skills. It does not replace judgment; if a path is unknown, use the compact signals below. `--files` and `--diff` are separate on purpose: before editing there is no diff yet, while verification must inspect the real changed files.

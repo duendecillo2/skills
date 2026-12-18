@@ -12,14 +12,14 @@ description: >
 
 Stage 4 of 4. This stage **only validates the handoff, pushes and opens the PR**. Two hard gates: before push and before opening the PR. Neither is optional.
 
-Helper: `../martin-references/scripts/martin-ctl.py`. Read only the run-state file from stage 3 — not the prior conversation.
+Helper: `../martin-references/scripts/martin-ctl` (Rust binary built by `install.sh`). Read only the run-state file from stage 3 — not the prior conversation.
 
 ## 1. Validate the certified state (no gates, no reviewers)
 
 Run the deterministic pre-PR check with the state file path:
 
 ```bash
-python3 <skill-dir>/../martin-references/scripts/martin-ctl.py pre-pr --state <state-file>
+<skill-dir>/../martin-references/scripts/martin-ctl pre-pr --state <state-file>
 ```
 
 It validates per repo: clean working tree, `CODE_VERIFIED_AT` and `VERIFIED_AT` ownership by the helper, `HEAD` equals `VERIFIED_AT`, any gap between `CODE_VERIFIED_AT..VERIFIED_AT` is docs-only, tier coherence against actual changed paths, `git fetch`, and **real base mergeability** (`git merge-tree --write-tree`, not just file overlap). It reports `base_drift=none|mergeable|conflict|...`, `base_warning=...`, `cert=ok|docs-only|...`, and `tier=...(ok|mismatch-...)`.
@@ -27,7 +27,7 @@ It validates per repo: clean working tree, `CODE_VERIFIED_AT` and `VERIFIED_AT` 
 - `pre_pr=BLOCKED` (dirty tree, `code-changed-after-verify`, missing/mismatched `VERIFIED_AT`/`CODE_VERIFIED_AT`, `tier mismatch`, fetch failure, `base_drift=conflict`/unrelated history/missing base ref): **stop and send the change back to `martin-verify`** (or fix the dirty tree first). Do not run gates or reviews here, and do not push.
 - `base_drift=none|mergeable`: continue; if `mergeable`, note `base_drift=mergeable` and any `base_warning` (lockfile/shared contract/base touched) in the PR — semantic compatibility is checked by the PR's CI. `conflict`: rebase onto the new base and return to `martin-verify`; the old SHA certification is no longer valid.
 - `tier mismatch`: update the tier in the state to the required tier (often `high-risk`), tell the user, and re-run verification/evidence for that tier before returning here.
-- `cert=docs-only` is valid: docs-only commits were certified by `martin-ctl.py certify`; no gates need re-running. No verification report or hand-written `VERIFIED_AT`? Stop — `martin-verify` must produce it first.
+- `cert=docs-only` is valid: docs-only commits were certified by `martin-ctl certify`; no gates need re-running. No verification report or hand-written `VERIFIED_AT`? Stop — `martin-verify` must produce it first.
 
 Base branch comes from the registry/state per repo; if ambiguous, confirm with the user before pushing. Never rely on `gh`'s default (`origin/HEAD`).
 

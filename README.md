@@ -28,7 +28,9 @@ All four read the same format — a directory containing a `SKILL.md` — so one
 
 ## Install
 
-Requires `bash` and `git`. `python3` is optional but needed to convert agents for OpenCode — without it, everything else still installs and OpenCode's agent step is skipped with a note.
+Requires `bash`, `git`, and **Rust/Cargo** (installed via [rustup](https://rustup.rs)) to build the `martin-ctl` helper binary. `python3` is optional but needed to convert agents for OpenCode and run the `verify.sh` example driver — without it, everything else still installs.
+
+Normal installs build `martin-ctl` in release mode (`tools/martin-ctl` → `skills/martin/martin-references/scripts/martin-ctl`); `--dry-run` skips the build. On Linux without a C linker (`cc`), the build uses the static musl target: `rustup target add x86_64-unknown-linux-musl`. Rebuild only the helper with `./lib/build-martin-ctl.sh`.
 
 ```bash
 git clone https://github.com/duendecillo2/skills.git
@@ -351,21 +353,21 @@ No answer to (1) means write the line instead. Rejected ideas are recorded only 
 
 ### Deterministic routing and compact state
 
-[`skills/martin/martin-references/skill-routing.md`](skills/martin/martin-references/skill-routing.md) is a compact signal index. File-based routing is deterministic: `martin-ctl.py route` maps changed/planned paths and diff signals to skills and reviewer triggers; the model uses judgment only where paths do not tell the story. Security triggers stay non-negotiable.
+[`skills/martin/martin-references/skill-routing.md`](skills/martin/martin-references/skill-routing.md) is a compact signal index. File-based routing is deterministic: `martin-ctl route` maps changed/planned paths and diff signals to skills and reviewer triggers; the model uses judgment only where paths do not tell the story. Security triggers stay non-negotiable.
 
 Each run uses one ignored handoff file — `.claude/runs/<target-branch-slug>.md` — capped at ~60–80 lines, with `tier`, `target_branch`, one `repo: <name> base=<base> initial=<sha>` line per repo (base is per repo), acceptance criteria, relevant reuse inventory, trigger-bearing deferrals, TDD slices and machine-readable certification lines. Full logs/diffs stay under `/tmp/martin-verify/<branch-slug>/`. Each stage starts in a fresh session reading that state + the diff, so prior exploration, logs and chat are not re-read at every step.
 
-The helper [`skills/martin/martin-references/scripts/martin-ctl.py`](skills/martin/martin-references/scripts/martin-ctl.py) removes mechanical work from the model:
+The Rust helper [`tools/martin-ctl`](tools/martin-ctl) (built at install time to `skills/martin/martin-references/scripts/martin-ctl`) removes mechanical work from the model:
 
 ```bash
-python3 .../martin-references/scripts/martin-ctl.py context --root <workspace>
-python3 .../martin-references/scripts/martin-ctl.py state --branch <target-branch>   # ignored state path
-python3 .../martin-references/scripts/martin-ctl.py route --files <paths...>          # plan/work
-python3 .../martin-references/scripts/martin-ctl.py route --diff                      # verify actual diff
-python3 .../martin-references/scripts/martin-ctl.py pre-work --state <state>          # clean check + create branch from base
-python3 .../martin-references/scripts/martin-ctl.py verify --state <state>            # gates + logs + certification
-python3 .../martin-references/scripts/martin-ctl.py certify --state <state>           # docs-only commit after verify
-python3 .../martin-references/scripts/martin-ctl.py pre-pr --state <state>            # cert + tier + base mergeability
+.../martin-references/scripts/martin-ctl context --root <workspace>
+.../martin-references/scripts/martin-ctl state --branch <target-branch>   # ignored state path
+.../martin-references/scripts/martin-ctl route --files <paths...>          # plan/work
+.../martin-references/scripts/martin-ctl route --diff                      # verify actual diff
+.../martin-references/scripts/martin-ctl pre-work --state <state>          # clean check + create branch from base
+.../martin-references/scripts/martin-ctl verify --state <state>            # gates + logs + certification
+.../martin-references/scripts/martin-ctl certify --state <state>           # docs-only commit after verify
+.../martin-references/scripts/martin-ctl pre-pr --state <state>            # cert + tier + base mergeability
 ```
 
 Gate statuses are explicit: `PASS`/`FAIL`, `NOT_APPLICABLE`, `SKIP` (tool absent), `NOT_RUN` (mandatory but not executed) and `NOT_VERIFIED`. `VERIFIED_AT` certifies local evidence only; remote CI status (`PENDING`/`PASS`/`FAIL`) is tracked separately. `martin-verify` is the single owner of gates, diff coverage, review and docs: `standard` runs one independent `code-reviewer` with minimalism questions folded into the same pass; `high-risk` adds a separate `ponytail-review` plus specialists only for risk domains actually touched; `lite` runs none unless risk appears. Reviewers receive only acceptance criteria + `diff -U5` + touched tests and return terse findings. If verification edits code, the fix is committed, the helper re-runs gates/runtime and updates certification; repeated failure escalates. `martin-pr` uses `pre-pr` to validate clean tree, `CODE_VERIFIED_AT`/`VERIFIED_AT`, docs-only gaps, tier coherence and real base mergeability (`git merge-tree`, with warnings for shared/lock/contract paths), then pushes and opens the PR behind its two approval gates — without re-running checks or reviewers.
@@ -377,12 +379,14 @@ There is no `martin-close`. Anything durable must exist in the same PR so it sur
 - `Deferred:` items with a verifiable trigger → one-line `// Deferred: <what> until <trigger>` comment at the code site (code edit, made before final gates), or an ADR via `architecture-decision-records` for architecture/data/public-contract/security decisions (high-risk).
 - No trigger → dropped; never create empty ADRs, changelogs or debt entries. "Nothing worth recording" is a normal outcome.
 - `MEDIUM`/`LOW` findings → tracked or explicitly accepted in the PR body's *Findings* section. For `high-risk`, the PR must include an **Observability / rollback** line: what log/metric/endpoint to watch after merge and how to revert.
-- `martin-ctl.py verify` writes `CODE_VERIFIED_AT` (commit whose code passed gates), `VERIFIED_AT` (final certified commit) and `VERIFY`; the model never hand-writes them. A later docs-only commit (`.md`/`docs/` only) is certified with `martin-ctl.py certify`; any code/config/generated/test edit requires `verify` again. `martin-pr` checks both.
+- `martin-ctl verify` writes `CODE_VERIFIED_AT` (commit whose code passed gates), `VERIFIED_AT` (final certified commit) and `VERIFY`; the model never hand-writes them. A later docs-only commit (`.md`/`docs/` only) is certified with `martin-ctl certify`; any code/config/generated/test edit requires `verify` again. `martin-pr` checks both.
 - Verify proves local/test behavior only. It never claims production confirmation; deployment/rollback execution and post-deploy observation (canary/CI) stay outside the model workflow. When a PR merges, `Closes #<N>` handles the issue and the repo/CI should auto-delete the branch.
 
 ### Operational rules that are not negotiable
 
 The hard-won, stack-independent rules: the base branch comes from `repos.json` (or the repo-configured default; ask if ambiguous) — never `origin/HEAD`, `gh` defaults or a folder name; a `lint` script with `--fix` baked in or tests with `-u` mutate the tree a gate is judging; a bare `vitest` is watch mode and hangs in a non-tty; "nothing ran" is never reported as "everything passed"; a bug fix starts with a test that fails *for the reported reason*; and nothing outward-facing happens without an explicit yes.
+
+**Deterministic parallelism:** independent deterministic work (multi-repo checks, file lists, read-only scans) uses all cores via `xargs`: `find <paths> -print0 | xargs -0 -n1 -P "$(getconf _NPROCESSORS_ONLN || echo 4)" <command>` with per-item logs. Never parallelize ordered per-repo gates (`build → test → lint`), commands sharing a DB/service/port/fixture, or writers to the same files.
 
 ### Registry and verify driver
 
@@ -414,7 +418,7 @@ cp examples/multi-repo-registry/verify.sh           <workspace>/.claude/verify.s
 ./.claude/verify.sh --coverage api-service
 ```
 
-Each repo records its slug, base branch, install command, verify gates, coverage command, i18n path and notes. The `verify.sh` example driver prints PASS/FAIL/SKIP + failure tails, keeps logs under `/tmp/martin-verify/`, and fails if a gate mutates the tree. `martin-verify` uses `martin-ctl.py verify --state` as the certification runner (same registry commands, per-gate logs under `/tmp/martin-verify/<target-branch-slug>/<repo>/`, automatic `CODE_VERIFIED_AT`/`VERIFIED_AT` lines); `martin-pr` never re-runs it.
+Each repo records its slug, base branch, install command, verify gates, coverage command, i18n path and notes. The `verify.sh` example driver prints PASS/FAIL/SKIP + failure tails, keeps logs under `/tmp/martin-verify/`, and fails if a gate mutates the tree. `martin-verify` uses `martin-ctl verify --state` as the certification runner (same registry commands, per-gate logs under `/tmp/martin-verify/<target-branch-slug>/<repo>/`, automatic `CODE_VERIFIED_AT`/`VERIFIED_AT` lines); `martin-pr` never re-runs it.
 
 The traps encoded in the template are real ones, and they're the reason the registry exists at all:
 
@@ -437,7 +441,7 @@ The skills are written against the registry, not against any specific company's 
 3. Point `$TEST_USER` / `$TEST_PASS` at a test account in your `.env`
 4. Let `martin-plan` write `.claude/runs/<target-branch-slug>.md` (tier, `target_branch`, `repo: <name> base=<base> initial=<sha>` lines) and keep it under ~60–80 lines
 5. Follow the project's own plan/OpenSpec convention; if it has none, `martin-plan` writes the plan in the conversation. Durable decisions live in `martin-verify` and enter the PR; there is no post-merge close skill
-6. Use `martin-ctl.py pre-work → verify → certify (docs-only) → pre-pr`; `pre-pr` validates real base mergeability with `git merge-tree`, tier coherence and `CODE_VERIFIED_AT`/`VERIFIED_AT`
+6. Use `martin-ctl pre-work → verify → certify (docs-only) → pre-pr`; `pre-pr` validates real base mergeability with `git merge-tree`, tier coherence and `CODE_VERIFIED_AT`/`VERIFIED_AT`
 
 ---
 

@@ -28,7 +28,8 @@
 #
 # Symlinks are the default so `git pull` updates every installed skill at once.
 # OpenCode agents are the exception - they are generated, so re-run this after a
-# pull to refresh them.
+# pull to refresh them. martin-ctl is a Rust helper: normal installs build it
+# with cargo (lib/build-martin-ctl.sh); --dry-run skips the build.
 
 set -euo pipefail
 
@@ -37,6 +38,7 @@ SRC="$ROOT/skills"
 AGENTS_SRC="$ROOT/agents"
 COMMANDS_SRC="$ROOT/commands"
 CONVERTER="$ROOT/lib/to-opencode-agent.py"
+BUILDER="$ROOT/lib/build-martin-ctl.sh"
 [ -d "$SRC" ] || { echo "FATAL: $SRC not found" >&2; exit 2; }
 
 red=$'\033[31m'; grn=$'\033[32m'; yel=$'\033[33m'; dim=$'\033[2m'; bold=$'\033[1m'; off=$'\033[0m'
@@ -118,6 +120,13 @@ fi
 echo "${bold}targets:${off} ${TARGETS[*]}"
 [ "$DRY" -eq 1 ] && echo "${yel}dry run - nothing will be written${off}"
 echo
+
+BUILT_MARTIN=0
+if [ "$DRY" -eq 0 ] && [ -x "$BUILDER" ] && [ -f "$ROOT/tools/martin-ctl/Cargo.toml" ]; then
+  echo "${dim}building martin-ctl (rust release)...${off}"
+  "$BUILDER"
+  BUILT_MARTIN=1
+fi
 
 # --- resolve what to install, once -------------------------------------------
 # A skill dir sits either directly in the collection or one level down, in a
@@ -485,6 +494,7 @@ print("\n".join(cfg.get("agent") or {}))
 fi
 
 echo "${bold}--- summary ---${off}"
+[ "$BUILT_MARTIN" -eq 1 ] && echo "${grn}martin-ctl:${off} rust release binary ready"
 echo "${grn}skills installed:${off} $installed   ${dim}(of which refreshed: $replaced)${off}"
 [ "$skipped" -gt 0 ] && echo "${yel}skills skipped:${off} $skipped unmanaged path(s) left untouched - remove them by hand to let this repo own them"
 [ "$pruned" -gt 0 ] && echo "${grn}skills removed:${off} $pruned no longer in profile $PROFILE ${dim}(still in the repo - reinstall any time)${off}"
